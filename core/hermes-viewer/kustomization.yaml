@@ -12,3 +12,4 @@ resources:
   - operators-rbac.yaml
   - nodes-rbac.yaml
   - gateway-rbac.yaml
+  - read-all-rbac.yaml
