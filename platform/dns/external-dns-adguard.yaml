@@ -16,6 +16,11 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    podAnnotations:
+      # Restart the pod when the adguard-configuration secret changes —
+      # secretKeyRef env changes alone do not trigger a rollout, which
+      # previously left the pod stuck on stale credentials.
+      secret.reloader.stakater.com/reload: adguard-configuration
     provider:
       name: webhook
       webhook:
