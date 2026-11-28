@@ -32,6 +32,11 @@ spec:
   upgrade:
     cleanupOnFail: true
     crds: CreateReplace
+    # Default upgrade timeout is 5m, which is tight for a rollout that waits
+    # on a 3-node node-agent DaemonSet (pulls + pod churn on busy nodes) —
+    # the 12.2.4→12.2.5 upgrade failed exactly there and left the release
+    # stalled. Give the rollout room to finish.
+    timeout: 15m
     remediation:
       strategy: rollback
       retries: 3
