@@ -25,6 +25,16 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/part-of: homelab-tooling
 rules:
+  # Secrets — LIST ONLY, never `get`. NOTE: kubernetes RBAC cannot
+  # enforce "keys but not values" — a list response contains full
+  # objects. This grant exists so inventory (names, types, key
+  # counts) can be enumerated; anything that needs values must use
+  # a different SA. The Hermes agent only ever reads the object
+  # names/types/metadata from these lists.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["list"]
+
   # Discovery / health endpoints on the apiserver
   - nonResourceURLs:
       - "/healthz"
