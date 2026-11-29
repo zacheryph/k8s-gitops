@@ -18,3 +18,4 @@ resources:
 - metallb.yaml
 - openclaw.yaml
 - reloader.yaml
+- tailscale.yaml
