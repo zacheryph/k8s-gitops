@@ -10,3 +10,4 @@ resources:
 - httproutes.yaml
 - monitors.yaml
 - namespace.yaml
+- tailscale.yaml
