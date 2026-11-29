@@ -1,11 +1,12 @@
 # bb (getbb.app): a web UI for coding agents (Pi, Claude Code, Codex),
-# reachable from phone, browser and desktop at https://bb.${CLUSTER_DOMAIN}.
+# Native clients use https://bb.${TAILSCALE_TAILNET_DOMAIN}; the existing
+# OIDC-protected web route is retained at https://bb.${CLUSTER_DOMAIN}.
 # Runs the devbox image (images/devbox/): bb's server and host daemon in one
 # container, agents and their tools beside them, /home/dev on a Longhorn
 # volume so logins, repos and anything installed at runtime persist.
 #
 # bb's HTTP API is unauthenticated and can run commands and read files: the
-# OIDC SecurityPolicy on the route is the access control. Keep it.
+# OIDC protects the Envoy route; tailnet grants protect the Tailscale Ingress.
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 apiVersion: v1
@@ -65,7 +66,7 @@ spec:
             # The entrypoint starts as root to reinstall the apt packages listed
             # in ~/.config/devbox/apt-packages, then drops to uid 1000 (dev).
             env:
-              BB_APP_URL: https://bb.${CLUSTER_DOMAIN}
+              BB_APP_URL: "https://bb.${TAILSCALE_TAILNET_DOMAIN}"
             probes:
               startup:
                 enabled: true
@@ -106,6 +107,8 @@ spec:
 
     service:
       app:
+        type: ClusterIP
+        forceRename: bb
         controller: bb
         ports:
           http:
@@ -115,8 +118,6 @@ spec:
       app:
         enabled: true
         kind: HTTPRoute
-        annotations:
-          dns.routine.sh/external: "true"
         labels:
           cluster.routine.sh/oidc-credentials: bb-oidc-credentials
         hostnames: ["bb.${CLUSTER_DOMAIN}"]
@@ -142,3 +143,55 @@ spec:
         sizeLimit: 1Gi
         globalMounts:
           - path: /dev/shm
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/ingress.json
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bb
+  namespace: development
+  annotations:
+    tailscale.com/tags: tag:bb
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: bb
+      port:
+        number: 38886
+  tls:
+    - hosts:
+        - bb
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bb-ingress-only
+  namespace: development
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: bb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource-type: ingress
+              tailscale.com/parent-resource: bb
+              tailscale.com/parent-resource-ns: development
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: external
+              gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      ports:
+        - protocol: TCP
+          port: 38886

@@ -4,7 +4,8 @@ A workspace image for running coding agents in the cluster. By default it
 runs [bb](https://getbb.app) (server and host daemon in one container), which
 serves a web UI usable from phone, browser and desktop, and drives Pi, Claude
 Code and Codex. Deployed by [`services/development/bb.yaml`](../../services/development/bb.yaml)
-at `https://bb.${CLUSTER_DOMAIN}`.
+at `https://bb.${CLUSTER_DOMAIN}` (OIDC web route), with a dedicated
+Tailscale Ingress at `https://bb.${TAILSCALE_TAILNET_DOMAIN}`.
 
 Built by [`.github/workflows/devbox.yml`](../../.github/workflows/devbox.yml)
 on every push to `main` touching this directory. The workflow smoke-tests the
@@ -79,24 +80,104 @@ bb itself always runs on the image's Node (`/usr/local/bin/node`), so a
    cd ~/src/pi && npm run setup:bb
    ```
 
-## Security
+## Tailscale access
 
-bb's API is unauthenticated and runs commands. In the cluster it is reachable
-only through the Envoy gateway, behind pocket-id (the route's
-`cluster.routine.sh/oidc-credentials` label), and a NetworkPolicy admits only
-the Envoy proxy pods to port 38886. Never expose the port any other way. The
-pod has no service account token; give it a kubeconfig in `$HOME` if agents
-should reach the cluster.
+This is the native standalone Tailscale Ingress option. It requires only
+the [Tailscale operator](../../docs/tailscale.md), not an additional Envoy
+Gateway, ListenerSet or LoadBalancer Service. The existing Envoy HTTPRoute
+and Pocket-ID configuration remain in place.
 
-## Limits
+Before merging the migration:
 
-- **bb's native mobile app** can't pass the OIDC login, so on a phone use the
-  web UI in the browser.
-- **The `bb` CLI from your own machine** can't either: use it inside the pod,
-  or `kubectl -n development port-forward deploy/bb 38886` and
-  `BB_SERVER_URL=http://127.0.0.1:38886 bb …`.
-- When the OIDC session expires, the page's WebSocket stops reconnecting;
-  reload to sign in again.
+1. Verify the operator is ready. Enable MagicDNS and HTTPS certificates
+   in the Tailscale admin console.
+2. Set the actual tailnet DNS suffix (for example, `tail12345.ts.net`,
+   without a scheme, leading dot or trailing slash):
+
+   ```sh
+   scripts/cluster-secrets set TAILSCALE_TAILNET_DOMAIN
+   ```
+
+3. Merge the following entries into the existing tailnet access policy,
+   replacing the example user with the authorized account:
+
+   ```json
+   {
+     "tagOwners": {
+       "tag:bb": ["tag:k8s-operator"]
+     },
+     "groups": {
+       "group:bb-users": ["you@example.com"]
+     },
+     "grants": [
+       {
+         "src": ["group:bb-users"],
+         "dst": ["tag:bb"],
+         "ip": ["tcp:443"]
+       }
+     ]
+   }
+   ```
+
+   Permissions are additive; remove or narrow other grants that would
+   allow unintended access to tag:bb. Do not enable Funnel.
+4. Merge and reconcile services-development and the bb HelmRelease. The
+   operator creates a dedicated ingress proxy and provisions TLS on first
+   connection. Verify its actual hostname matches `BB_APP_URL`; if the
+   requested machine name is already in use, resolve the conflict first.
+5. Connect Tailscale and open the hostname in the browser or native bb
+   client. Sign the agents in through onboarding. For a fresh image
+   deployment, configure GHCR access and merge the digest-bump PR if needed.
+6. In a bb thread's terminal (or `kubectl -n development exec -it deploy/bb
+   -- su - dev`; a plain exec is root), configure agent tools as needed:
+
+   ```sh
+   gh auth login
+   git clone https://github.com/zacheryph/pi ~/src/pi
+   cd ~/src/pi && npm run setup:bb
+   ```
+
+## Security and verification
+
+bb's API is unauthenticated and runs commands. The backend NetworkPolicy
+admits only the existing external Envoy data plane and the dedicated bb
+Tailscale proxy on port 38886. Keep the existing OIDC credentials,
+HTTPRoute label and Pocket-ID client intact. The Tailscale route uses
+restricted tag:bb grants instead of OIDC.
+
+The HTTPRoute's public DNS annotation is removed for local web use.
+AdGuard continues to manage the custom hostname; Cloudflare ExternalDNS
+should remove its old managed public record. Removing public DNS does
+not by itself make a route LAN-only: the existing external Gateway can
+still serve the route wherever it is reachable. OIDC must remain enforced.
+
+**Application hostname limitation:** bb validates the Host and browser
+Origin against its configured URL and recognized access providers.
+This deployment selects the tailnet URL as BB_APP_URL for native clients.
+The retained HTTPRoute may return forbidden_host or forbidden_origin
+when used via the separate custom hostname. Keeping both routes does
+not guarantee that both hostnames work; verify browser login, API calls
+and WebSockets before relying on the custom route. Do not disable the
+host/origin protections or weaken OIDC. See the
+[bb configuration documentation](https://github.com/get-bb/bb/blob/main/docs/configuration.md).
+If the second hostname is rejected, use the tailnet hostname for local
+browser access too, or revisit the single-custom-domain TLS architecture.
+
+```sh
+flux reconcile kustomization services-development --with-source
+flux reconcile helmrelease bb -n development
+kubectl -n development get ingress,httproute,networkpolicy,svc
+kubectl -n development get securitypolicy
+kubectl -n tailscale get pods -l tailscale.com/parent-resource-type=ingress,tailscale.com/parent-resource=bb,tailscale.com/parent-resource-ns=development
+```
+
+Verify the Tailscale proxy hostname and tag, TLS, the retained HTTPRoute
+and OIDC enforcement, AdGuard DNS, removal of the public DNS record,
+authorized client connectivity, and denial of unauthenticated web access,
+unauthorized tailnet access and direct backend access from unrelated
+workloads. Verify actual CNI enforcement. Cluster administrators and
+node-level access remain trusted. No additional Envoy deployment or Funnel
+is required. Preserve the PVC and existing agent logins.
 
 ## Local build
 
