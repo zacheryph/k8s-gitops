@@ -20,13 +20,6 @@ spec:
           nodeLocalLoadBalancing:
             enabled: true
             type: EnvoyProxy
-        # Enable the k0s autopilot operator so core/autopilot.yaml
-        # (UpdateConfig: stable channel, Sat/Sun 02:00-06:00 window)
-        # actually drives rolling k0s binary upgrades. Without this
-        # the UpdateConfig is accepted but inert — no autopilot
-        # controllers run, no Plans are ever created.
-        autopilot:
-          enabled: true
         storage:
           etcd:
             # Expose etcd's metrics on a dedicated plaintext HTTP listener so
