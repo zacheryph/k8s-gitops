@@ -57,46 +57,103 @@ offers a **Sign in** button for each), `~/.ssh`, bb's own data in `~/.bb`.
 bb itself always runs on the image's Node (`/usr/local/bin/node`), so a
 `mise use -g node@…` changes the agents' and your Node, not bb's.
 
-## First deploy
+## Deploy and access
 
-1. In pocket-id, create an OIDC client for bb with callback URL
-   `https://bb.${CLUSTER_DOMAIN}/oauth2/callback`, then store its credentials:
-   `scripts/cluster-secrets set OIDC_BB_CLIENT_ID` and
-   `scripts/cluster-secrets set OIDC_BB_CLIENT_SECRET`.
-2. Merge. The workflow builds the image and opens the digest-bump PR; until
-   that merges the pod sits in `ImagePullBackOff` on the placeholder tag.
-3. Make the `devbox` package public in GitHub (Packages → devbox → Package
-   settings), as with `oidc-policy-controller`: the cluster pulls without
-   credentials. GHCR makes new packages private.
-4. Merge the bump PR. Open `https://bb.${CLUSTER_DOMAIN}`, sign in, and sign
-   the agents in from bb's onboarding.
-5. In a bb thread's terminal (or `kubectl -n development exec -it deploy/bb
-   -- su - dev`; a plain exec is root): `gh auth login`, then set up the Pi
-   bundle and its bb plugin:
+Complete the [Tailscale operator setup](../../docs/tailscale.md) and
+[private shared Envoy setup](../../platform/gateway/tailscale.md) first.
+Before merging the bb migration, add the following entries to the existing
+tailnet policy (replace the example user with the authorized account):
 
-   ```sh
-   git clone https://github.com/zacheryph/pi ~/src/pi
-   cd ~/src/pi && npm run setup:bb
-   ```
+```json
+{
+  "tagOwners": {
+    "tag:bb": ["tag:k8s-operator"]
+  },
+  "groups": {
+    "group:bb-users": ["you@example.com"]
+  },
+  "grants": [
+    {
+      "src": ["group:bb-users"],
+      "dst": ["tag:bb"],
+      "ip": ["tcp:443"]
+    }
+  ]
+}
+```
+
+Permissions are additive. Remove or narrow overlapping grants that would
+allow unintended access to tag:bb. Do not enable Funnel.
+
+The dedicated bb LoadBalancer in `platform/gateway/bb-tailnet.yaml`
+registers its own Tailscale endpoint, exposes TCP 443, and selects the
+shared Envoy pods on port 8443. A bb-specific ListenerSet terminates TLS
+using the existing wildcard certificate. A port-specific NetworkPolicy
+permits only the bb proxy pods to reach 8443; the shared data plane's
+default-deny ingress policy denies other sources. The HTTPRoute attaches
+only to this ListenerSet, and the backend policy admits only the private
+Envoy data plane.
+
+Connect Tailscale on the desktop, phone or other client and open
+`https://bb.${CLUSTER_DOMAIN}` in the browser or native app. Sign the
+agents in from bb's onboarding. For a fresh image installation, configure
+GHCR image access and merge the digest-bump PR if needed.
+
+## Migration and verification
+
+Reconcile platform before services-development. The new route is named
+`bb-tailnet` so the previous HTTPRoute retains OIDC until Helm deletes
+it. Expect temporary unavailability during reconciliation.
+
+```sh
+flux reconcile kustomization platform --with-source
+kubectl -n gateway get listenerset bb
+kubectl -n gateway get svc bb-tailnet
+kubectl -n tailscale get pods -l cluster.routine.sh/tailscale-ingress=bb
+flux reconcile kustomization services-development --with-source
+flux reconcile helmrelease bb -n development
+kubectl -n development get httproute,networkpolicy
+```
+
+Verify the ListenerSet is accepted/programmed and the new route is
+Accepted and ResolvedRefs. Confirm the LoadBalancer has tag:bb, no
+NodePort, and the proxy pod label matches its NetworkPolicy. AdGuard
+ExternalDNS should publish the custom hostname using the LoadBalancer
+Service's status, not the shared Gateway's ClusterIP. The HTTPRoute
+opts out of ExternalDNS and no public DNS annotation is present.
+Verify the old Cloudflare record is gone, the internal DNS record points
+to the actual bb tailnet endpoint, and tailnet clients can resolve it.
+If automatic DNS publication is incompatible with the provider, correct
+the DNS configuration before use.
+
+Test authorized browser, desktop, mobile and WebSocket access; verify
+denied tailnet identities, ordinary LAN devices, unrelated cluster
+workloads and any other application ingress proxy cannot reach bb.
+Verify the old external HTTPRoute is absent and the backend policy is
+enforced. Do not use the service without confirming CNI enforcement.
+
+Once the old HTTPRoute and OIDC SecurityPolicy are gone, clean up the
+obsolete Secret (Flux pruning is disabled):
+
+```sh
+kubectl -n development delete secret bb-oidc-credentials --ignore-not-found
+scripts/cluster-secrets remove OIDC_BB_CLIENT_ID
+scripts/cluster-secrets remove OIDC_BB_CLIENT_SECRET
+```
+
+Delete the unused Pocket-ID client. Preserve the PVC.
 
 ## Security
 
-bb's API is unauthenticated and runs commands. In the cluster it is reachable
-only through the Envoy gateway, behind pocket-id (the route's
-`cluster.routine.sh/oidc-credentials` label), and a NetworkPolicy admits only
-the Envoy proxy pods to port 38886. Never expose the port any other way. The
-pod has no service account token; give it a kubeconfig in `$HOME` if agents
-should reach the cluster.
+bb's API is unauthenticated and runs commands. Its tailnet grants and
+listener-specific ingress policy form the access boundary. Future services
+must use different listener ports and separate ingress policies; never
+attach unrelated routes to bb's listener or add broad allow policies.
+Cluster administrators and node-level access remain trusted. The pod has
+no service account token by default.
 
-## Limits
-
-- **bb's native mobile app** can't pass the OIDC login, so on a phone use the
-  web UI in the browser.
-- **The `bb` CLI from your own machine** can't either: use it inside the pod,
-  or `kubectl -n development port-forward deploy/bb 38886` and
-  `BB_SERVER_URL=http://127.0.0.1:38886 bb …`.
-- When the OIDC session expires, the page's WebSocket stops reconnecting;
-  reload to sign in again.
+The existing URL, `BB_APP_URL`, image, workspace and agent logins
+are retained.
 
 ## Local build
 

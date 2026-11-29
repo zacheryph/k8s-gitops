@@ -1,0 +1,76 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/listenerset_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: bb
+spec:
+  parentRef:
+    name: tailscale
+    kind: Gateway
+    group: gateway.networking.k8s.io
+  listeners:
+    - name: https
+      hostname: "bb.${CLUSTER_DOMAIN}"
+      protocol: HTTPS
+      port: 8443
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: development
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: default-wildcard-tls
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/service.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: bb-tailnet
+  annotations:
+    tailscale.com/hostname: bb
+    tailscale.com/tags: tag:bb
+    tailscale.com/proxy-class: bb
+    external-dns.kubernetes.io/hostname: "bb.${CLUSTER_DOMAIN}"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  allocateLoadBalancerNodePorts: false
+  selector:
+    gateway.envoyproxy.io/owning-gateway-name: tailscale
+    gateway.envoyproxy.io/owning-gateway-namespace: gateway
+  ports:
+    - name: https
+      protocol: TCP
+      port: 443
+      targetPort: 8443
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bb-tailnet-listener
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: tailscale
+      gateway.envoyproxy.io/owning-gateway-namespace: gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              cluster.routine.sh/tailscale-ingress: bb
+      ports:
+        - protocol: TCP
+          port: 8443

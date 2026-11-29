@@ -4,19 +4,8 @@
 # container, agents and their tools beside them, /home/dev on a Longhorn
 # volume so logins, repos and anything installed at runtime persist.
 #
-# bb's HTTP API is unauthenticated and can run commands and read files: the
-# OIDC SecurityPolicy on the route is the access control. Keep it.
----
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
-metadata:
-  name: bb-oidc-credentials
-  namespace: development
-stringData:
-  client-id: ${OIDC_BB_CLIENT_ID}
-  client-secret: ${OIDC_BB_CLIENT_SECRET}
+# bb's HTTP API is unauthenticated and can run commands and read files.
+# Only the private Envoy data plane may reach it, via bb's isolated listener.
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json
 apiVersion: v1
@@ -106,23 +95,28 @@ spec:
 
     service:
       app:
+        type: ClusterIP
         controller: bb
         ports:
           http:
             port: *port
 
     route:
-      app:
+      tailnet:
+        # A distinct name avoids removing OIDC from the old public route in place.
+        forceRename: bb-tailnet
         enabled: true
         kind: HTTPRoute
         annotations:
-          dns.routine.sh/external: "true"
-        labels:
-          cluster.routine.sh/oidc-credentials: bb-oidc-credentials
+          # The dedicated LoadBalancer Service owns this DNS record.
+          external-dns.kubernetes.io/controller: disabled
         hostnames: ["bb.${CLUSTER_DOMAIN}"]
         parentRefs:
-          - name: external
+          - name: bb
+            kind: ListenerSet
+            group: gateway.networking.k8s.io
             namespace: gateway
+            sectionName: https
         rules:
           - backendRefs:
               - identifier: app
@@ -142,3 +136,28 @@ spec:
         sizeLimit: 1Gi
         globalMounts:
           - path: /dev/shm
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bb-tailnet-only
+  namespace: development
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: bb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: tailscale
+              gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      ports:
+        - protocol: TCP
+          port: 38886
