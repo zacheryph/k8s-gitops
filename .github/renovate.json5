@@ -192,6 +192,16 @@
       separateMajorMinor: false,
     },
     {
+      // Every devbox tool bump rebuilds and republishes the whole image, so
+      // batch them (base image, ARG-pinned tools, majors included) into one PR.
+      description: ["Group devbox image updates into one PR"],
+      matchFileNames: ["images/devbox/Dockerfile"],
+      groupName: "devbox",
+      commitMessageTopic: "devbox image",
+      separateMajorMinor: false,
+      separateMultipleMajor: false,
+    },
+    {
       description: ["Velero AWS plugin minors track Velero minors"],
       matchPackageNames: ["velero/velero-plugin-for-aws"],
       matchUpdateTypes: ["major", "minor"],
