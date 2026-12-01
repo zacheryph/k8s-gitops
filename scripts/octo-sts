@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Manage the GitHub App credentials for Octo STS (platform/security/octo-sts.yaml).
+#
+# The app ID and PEM private key go in one SOPS-encrypted Secret,
+# platform/security/octo-sts-github-app.secret.yaml (octo-sts-github-app in the
+# security namespace), which platform/security/kustomization.yaml includes.
+# Trust policies live on GitHub, not here: see docs/octo-sts.md.
+#
+# Usage:
+#   octo-sts setup [APP_ID PEM_FILE]   # prompts when arguments are omitted
+#   octo-sts setup --from-bb           # reuse the app in config/bb-github-app.secret.yaml
+#   octo-sts show                      # decrypt and print the app ID and key fingerprint
+#   octo-sts update-key <pem-file>     # rotate the private key (Reloader restarts the pod)
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SECRET_REL=platform/security/octo-sts-github-app.secret.yaml
+SECRET_FILE="$REPO_ROOT/$SECRET_REL"
+KUSTOMIZATION="$REPO_ROOT/platform/security/kustomization.yaml"
+ENTRY="- octo-sts-github-app.secret.yaml"
+BB_SECRET="$REPO_ROOT/config/bb-github-app.secret.yaml"
+
+# _write_secret APP_ID PEM (the key's contents, not a path)
+_write_secret() {
+  local app_id="$1" pem="$2"
+  [[ "$app_id" =~ ^[0-9]+$ ]] || { echo "ERROR: App ID must be numeric" >&2; exit 1; }
+  if [[ "$pem" != *"PRIVATE KEY-----"* ]]; then
+    echo "ERROR: that does not look like a PEM private key" >&2
+    exit 1
+  fi
+  {
+    cat <<YAML
+# yaml-language-server: \$schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+apiVersion: v1
+kind: Secret
+metadata:
+  name: octo-sts-github-app
+  namespace: security
+type: Opaque
+stringData:
+  app-id: "$app_id"
+  private-key.pem: |
+YAML
+    # Block scalar: sops --set can't take multi-line values.
+    printf '    %s\n' "${pem//$'\n'/$'\n'    }"
+  } >"$SECRET_FILE"
+  echo "==> Encrypting $SECRET_REL with SOPS..."
+  sops --encrypt --in-place "$SECRET_FILE"
+}
+
+_add_to_kustomization() {
+  grep -qxF -e "$ENTRY" "$KUSTOMIZATION" && return
+  sed -i "\#^- octo-sts.yaml\$#a $ENTRY" "$KUSTOMIZATION"
+  grep -qxF -e "$ENTRY" "$KUSTOMIZATION" || {
+    echo "ERROR: could not add '$ENTRY' to $KUSTOMIZATION; add it by hand" >&2
+    exit 1
+  }
+  echo "==> Added the Secret to platform/security/kustomization.yaml"
+}
+
+_next_steps() {
+  echo ""
+  echo "Next steps:"
+  echo "  1. git add $SECRET_REL platform/security/kustomization.yaml"
+  echo "  2. git commit -m '$1'"
+  echo "  3. git push, then: flux reconcile kustomization platform --with-source"
+}
+
+cmd_setup() {
+  local app_id="${1:-}" pem_path="${2:-}" pem
+  if [[ "$app_id" == --from-bb ]]; then
+    [[ -f "$BB_SECRET" ]] || { echo "ERROR: $BB_SECRET not found" >&2; exit 1; }
+    app_id=$(sops --decrypt --extract '["stringData"]["app-id"]' "$BB_SECRET")
+    pem=$(sops --decrypt --extract '["stringData"]["private-key.pem"]' "$BB_SECRET")
+  else
+    [[ -n "$app_id" ]] || read -r -p "App ID: " app_id
+    [[ -n "$pem_path" ]] || read -r -p "Path to private key .pem file: " pem_path
+    [[ -f "$pem_path" ]] || { echo "ERROR: $pem_path not found" >&2; exit 1; }
+    pem=$(<"$pem_path")
+  fi
+
+  _write_secret "$app_id" "$pem"
+  _add_to_kustomization
+  _next_steps "chore(secrets): add Octo STS GitHub App credentials"
+}
+
+cmd_show() {
+  [[ -f "$SECRET_FILE" ]] || { echo "Not set up (run: scripts/octo-sts setup)"; exit 1; }
+  local app_id
+  app_id=$(sops --decrypt --extract '["stringData"]["app-id"]' "$SECRET_FILE")
+  echo "App ID: $app_id"
+  echo -n "Key SHA-256 (compare with the app's settings page): "
+  sops --decrypt --extract '["stringData"]["private-key.pem"]' "$SECRET_FILE" |
+    openssl rsa -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary | openssl base64
+}
+
+cmd_update_key() {
+  local pem_path="${1:?Usage: octo-sts update-key <pem-file>}" app_id
+  [[ -f "$SECRET_FILE" ]] || { echo "Not set up (run: scripts/octo-sts setup)" >&2; exit 1; }
+  [[ -f "$pem_path" ]] || { echo "ERROR: $pem_path not found" >&2; exit 1; }
+  app_id=$(sops --decrypt --extract '["stringData"]["app-id"]' "$SECRET_FILE")
+  _write_secret "$app_id" "$(<"$pem_path")"
+  echo "==> Private key updated. Reloader restarts octo-sts when the Secret changes."
+  _next_steps "chore(secrets): rotate Octo STS GitHub App private key"
+}
+
+case "${1:-}" in
+  setup) shift; cmd_setup "$@" ;;
+  show) cmd_show ;;
+  update-key) shift; cmd_update_key "$@" ;;
+  *)
+    sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

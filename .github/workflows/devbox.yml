@@ -43,7 +43,7 @@ jobs:
         run: |
           docker run --rm --entrypoint bash devbox:test -lc '
             set -e
-            for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex bb git rg fd jq git-credential-github-app devbox-github-app; do
+            for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex bb git rg fd jq git-credential-github-app devbox-github-app devbox-octo-sts; do
               command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
             done
             go version && helm version --short && node --version && gh --version

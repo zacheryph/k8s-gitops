@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Octo STS client: trade this pod's service-account token for GitHub tokens.
+#
+#   devbox-octo-sts get                 git credential helper (request on stdin)
+#   devbox-octo-sts erase               git credential helper: forget the owner's cached token
+#   devbox-octo-sts token OWNER[/REPO]  print a token for OWNER (the gh wrapper uses this)
+#   devbox-octo-sts check [OWNER]       show this pod's identity; with OWNER, exchange and list the repos
+#
+# Each exchange sends the projected token in $OCTO_STS_TOKEN_FILE to
+# $OCTO_STS_URL/sts/exchange?scope=OWNER&identity=$OCTO_STS_IDENTITY. Octo STS
+# checks it against OWNER/.github's .github/chainguard/<identity>.sts.yaml and
+# returns an installation token limited to that policy's repositories and
+# permissions. Tokens are cached per owner for 55 minutes (GitHub's last 60).
+# An owner without a policy gets nothing here, so git moves on to its next
+# helper. docs/octo-sts.md in k8s-gitops covers the policies.
+set -euo pipefail
+
+STS_URL=${OCTO_STS_URL:-http://octo-sts.security.svc}
+IDENTITY=${OCTO_STS_IDENTITY:-bb}
+SA_TOKEN=${OCTO_STS_TOKEN_FILE:-/var/run/secrets/octo-sts/token}
+CACHE=${XDG_RUNTIME_DIR:-/tmp}/devbox-octo-sts-$(id -u)
+TTL=3300
+
+# GitHub logins: letters, digits, hyphens. Also keeps cache paths safe.
+valid_owner() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]; }
+
+# exchange OWNER: print a fresh token, or explain on stderr and fail. Exit 2
+# means Octo STS has nothing for this owner (no installation or no policy).
+exchange() {
+  local owner=$1 out code msg
+  [ -s "$SA_TOKEN" ] || { echo "octo-sts: no service-account token at $SA_TOKEN" >&2; return 1; }
+  # Header from stdin: keeps the token out of the process list.
+  out=$(printf 'Authorization: Bearer %s\n' "$(<"$SA_TOKEN")" |
+    curl -sS --max-time 20 -H @- -w '\n%{http_code}' -G \
+      --data-urlencode "scope=$owner" --data-urlencode "identity=$IDENTITY" \
+      "$STS_URL/sts/exchange") || { echo "octo-sts: $STS_URL unreachable" >&2; return 1; }
+  code=${out##*$'\n'}
+  out=${out%$'\n'*}
+  if [ "$code" = 200 ]; then
+    jq -er '.token' <<<"$out" && return 0
+    echo "octo-sts: $owner: no token in the response" >&2
+    return 1
+  fi
+  msg=$(jq -r '.message // empty' <<<"$out" 2>/dev/null || true)
+  if [ "$code" = 404 ]; then
+    [ -n "${QUIET_NOT_FOUND:-}" ] || echo "octo-sts: $owner: $STS_URL has no policy for it: ${msg:-$out}" >&2
+    return 2
+  fi
+  echo "octo-sts: $owner: HTTP $code: ${msg:-$out}" >&2
+  return 1
+}
+
+# token_for OWNER: cached token, else a fresh one (cached).
+token_for() {
+  local owner=$1 f now exp tok rc=0
+  valid_owner "$owner" || { echo "octo-sts: bad owner '$owner'" >&2; return 1; }
+  f=$CACHE/$owner
+  now=$(date +%s)
+  if [ -f "$f" ] && read -r exp tok <"$f" && [ -n "$tok" ] && [ "$now" -lt "$exp" ]; then
+    echo "$tok"
+    return 0
+  fi
+  tok=$(exchange "$owner") || rc=$?
+  [ "$rc" = 0 ] || return "$rc"
+  (
+    umask 077
+    mkdir -p "$CACHE"
+    printf '%s %s\n' "$((now + TTL))" "$tok" >"$f.$$"
+    mv "$f.$$" "$f"
+  )
+  echo "$tok"
+}
+
+# Reads a git credential request; sets protocol, host, owner.
+read_request() {
+  local line
+  protocol="" host="" owner=""
+  while IFS= read -r line && [ -n "$line" ]; do
+    case $line in
+      protocol=*) protocol=${line#protocol=} ;;
+      host=*) host=${line#host=} ;;
+      path=*) owner=${line#path=} owner=${owner%%/*} ;;
+    esac
+  done
+}
+
+cmd_get() {
+  local tok rc=0 exp
+  read_request
+  [ "$protocol" = https ] && [ "$host" = github.com ] && [ -n "$owner" ] || return 0
+  # Other errors print (git shows them); then git tries its next helper.
+  tok=$(QUIET_NOT_FOUND=1 token_for "$owner") || rc=$?
+  [ "$rc" = 0 ] || return 0
+  exp=$(awk '{print $1}' "$CACHE/$owner" 2>/dev/null || echo 0)
+  printf 'username=x-access-token\npassword=%s\n' "$tok"
+  [ "$exp" -gt 0 ] && printf 'password_expiry_utc=%s\n' "$exp"
+  return 0
+}
+
+cmd_erase() {
+  read_request
+  [ "$host" = github.com ] && valid_owner "$owner" || return 0
+  rm -f "$CACHE/$owner"
+}
+
+cmd_token() {
+  local target=${1:?usage: devbox-octo-sts token OWNER[/REPO]}
+  target=${target#/}
+  token_for "${target%%/*}"
+}
+
+cmd_check() {
+  local owner=${1:-} tok payload
+  echo "Octo STS: $STS_URL (identity: $IDENTITY)"
+  if [ ! -s "$SA_TOKEN" ]; then
+    echo "No service-account token at $SA_TOKEN: is the octo-sts volume mounted?" >&2
+    return 1
+  fi
+  payload=$(cut -d. -f2 <"$SA_TOKEN" | tr '_-' '/+')
+  while [ $((${#payload} % 4)) -ne 0 ]; do payload+="="; done
+  echo "Service-account token ($SA_TOKEN):"
+  base64 -d <<<"$payload" |
+    jq '{iss, sub, aud, expires: (.exp | todate), pod: .["kubernetes.io"].pod.name}'
+  [ -n "$owner" ] || return 0
+  owner=${owner%%/*}
+  echo "Exchange for $owner:"
+  tok=$(exchange "$owner") || return 1
+  echo "  ok: token ${tok:0:8}… (not cached)"
+  echo "Repositories it can reach:"
+  printf 'Authorization: Bearer %s\n' "$tok" |
+    curl -fsS -H @- -H 'Accept: application/vnd.github+json' \
+      'https://api.github.com/installation/repositories?per_page=100' |
+    jq -r '.repositories[] | "  \(.full_name)"'
+}
+
+case "${1:-}" in
+  get) cmd_get ;;
+  store) cat >/dev/null ;;
+  erase) cmd_erase ;;
+  token) shift; cmd_token "$@" ;;
+  check) shift; cmd_check "$@" ;;
+  *)
+    sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

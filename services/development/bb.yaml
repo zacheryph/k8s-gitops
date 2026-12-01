@@ -53,6 +53,13 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
 
+    # Its own ServiceAccount, so Octo STS trust policies can name exactly this
+    # workload: system:serviceaccount:development:bb (docs/octo-sts.md). The
+    # only controller, so the chart uses it without a serviceAccount: ref.
+    serviceAccount:
+      bb:
+        forceRename: bb
+
     controllers:
       bb:
         # One RWO volume: the old pod must let go before the new one mounts it.
@@ -138,7 +145,9 @@ spec:
           - path: /home/dev
       # GitHub App (app-id, private-key.pem) for git and gh; see
       # images/devbox/README.md. Optional, so bb starts without it. Created by
-      # scripts/bb-github-app in config/bb-github-app.secret.yaml.
+      # scripts/bb-github-app in config/bb-github-app.secret.yaml. Unused once
+      # the image has the Octo STS mode (the octo-sts token below wins); drop
+      # it then (docs/octo-sts.md, "Rollout").
       github-app:
         type: custom
         volumeSpec:
@@ -148,6 +157,23 @@ spec:
             defaultMode: 288 # 0440: root, plus the fsGroup (dev) can read
         globalMounts:
           - path: /var/run/secrets/github-app
+            readOnly: true
+      # A service-account token for Octo STS (platform/security/octo-sts.yaml),
+      # which the devbox trades for GitHub tokens (devbox-octo-sts). Its
+      # audience is Octo STS's STS_DOMAIN, so the Kubernetes API won't accept
+      # it; the kubelet replaces it before it expires.
+      octo-sts:
+        type: custom
+        volumeSpec:
+          projected:
+            defaultMode: 288 # 0440: root, plus the fsGroup (dev) can read
+            sources:
+              - serviceAccountToken:
+                  audience: octo-sts.security.svc
+                  expirationSeconds: 3600
+                  path: token
+        globalMounts:
+          - path: /var/run/secrets/octo-sts
             readOnly: true
       # Headless browsers (Playwright) need more than the default 64Mi.
       shm:

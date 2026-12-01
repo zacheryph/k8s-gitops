@@ -12,6 +12,16 @@ spec:
       metadata:
         name: k0s-inwin
       spec:
+        api:
+          extraArgs:
+            # Anonymous access to the service-account issuer's discovery doc
+            # and JWKS only, so Octo STS (platform/security/octo-sts.yaml) can
+            # verify service-account tokens. k0s's default is anonymous-auth
+            # off; k0s drops that flag when this file has an `anonymous` field.
+            # The file is uploaded by hosts[].files below; RBAC for the two
+            # paths is the ClusterRoleBinding in octo-sts.yaml. Needs one
+            # `k0sctl apply` (rolling controller restart).
+            authentication-config: /etc/k0s/authentication-config.yaml
         network:
           kubeProxy:
             mode: ipvs
@@ -37,6 +47,19 @@ spec:
     - hostname: k0s-inwin-01
       role: controller+worker
       noTaints: true
+      # Every controller needs the file named by api.extraArgs above.
+      files: &controllerFiles
+        - name: apiserver-authentication-config
+          dst: /etc/k0s/authentication-config.yaml
+          perm: "0644"
+          data: |
+            apiVersion: apiserver.config.k8s.io/v1
+            kind: AuthenticationConfiguration
+            anonymous:
+              enabled: true
+              conditions:
+                - path: /.well-known/openid-configuration
+                - path: /openid/v1/jwks
       ssh:
         address: 10.72.13.11
         user: root
@@ -44,6 +67,7 @@ spec:
     - hostname: k0s-inwin-02
       role: controller+worker
       noTaints: true
+      files: *controllerFiles
       ssh:
         address: 10.72.13.12
         user: root
@@ -51,6 +75,7 @@ spec:
     - hostname: k0s-inwin-03
       role: controller+worker
       noTaints: true
+      files: *controllerFiles
       ssh:
         address: 10.72.13.13
         user: root

@@ -106,14 +106,34 @@ refresh` (or restart). Key rotation: `scripts/bb-github-app update-key`.
 - Pushes and PRs made with the app's token trigger workflows, unlike the
   Actions `GITHUB_TOKEN`.
 - Anything running in the box can read the private key, and with it mint a
-  token for every installation, with all of the app's permissions. A token
-  broker such as Octo STS would keep the key out of the pod.
+  token for every installation, with all of the app's permissions. The
+  Octo STS mode below keeps the key out of the pod.
 - Git finds the generated config through `/etc/gitconfig` and through
   `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` (image ENV and
   profile.d), which load after `~/.gitconfig`. A tool that sets its own
   `GIT_CONFIG_COUNT` drops the second include; the first still applies
   unless `~/.gitconfig` resets github.com's helpers (`gh auth setup-git`
   does).
+
+### Octo STS mode
+
+When bb's pod has a service-account token mounted at
+`/var/run/secrets/octo-sts/token` (services/development/bb.yaml),
+`devbox-github-app refresh` switches to Octo STS and ignores the key above.
+git and gh then get tokens from the in-cluster
+[Octo STS](../../docs/octo-sts.md) through `devbox-octo-sts`, which sends the
+service-account token and gets back a one-hour token limited to what the
+account's policy (`<owner>/.github/.github/chainguard/bb.sts.yaml`) allows.
+Tokens are cached per owner for 55 minutes.
+
+- Covers every owner with a `bb` policy; no installation list to refresh.
+  For other owners, Octo STS has nothing, and git and gh fall back to gh's
+  login (`gh auth login`). SSH remotes aren't rewritten in this mode.
+- `devbox-octo-sts check OWNER` shows the pod's token claims, does an
+  exchange, and lists the repos the token reaches. Errors from Octo STS other
+  than "no policy" are printed when git asks for credentials.
+- `OCTO_STS_URL`, `OCTO_STS_IDENTITY` (default `bb`) and `OCTO_STS_TOKEN_FILE`
+  override the defaults.
 
 ## First deploy
 
