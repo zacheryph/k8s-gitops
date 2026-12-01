@@ -1,0 +1,6 @@
+# GitHub App credentials, written by `devbox-github-app refresh`. Git skips
+# the include while the file doesn't exist. GIT_CONFIG_* (image ENV and
+# /etc/profile.d/devbox.sh) includes it again after ~/.gitconfig, so a
+# `gh auth setup-git` helper there can't override it.
+[include]
+	path = /home/dev/.config/git/github-app.gitconfig

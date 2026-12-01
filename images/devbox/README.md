@@ -21,7 +21,7 @@ Ubuntu 26.04, user `dev` (uid 1000) with passwordless sudo.
 | --------- | ------------------------------------------------------------------------------------------------ |
 | Languages | Node.js 26 (+ corepack: pnpm, yarn), Bun, Go, Python 3 + uv                                      |
 | Agents    | bb, Pi, Claude Code, Codex                                                                       |
-| CLIs      | gh, git, git-lfs, kubectl, helm, flux, sops, yq, jq, ripgrep, fd, fzf, tmux, vim, sqlite3, psql |
+| CLIs      | gh, git, git-lfs, git-credential-github-app, kubectl, helm, flux, sops, yq, jq, ripgrep, fd, fzf, tmux, vim, sqlite3, psql |
 | Build     | build-essential, pkg-config, libssl-dev, python3-dev, shellcheck                                 |
 | Installer | mise (any other language or CLI)                                                                 |
 
@@ -58,6 +58,63 @@ offers a **Sign in** button for each), `~/.ssh`, bb's own data in `~/.bb`.
 bb itself always runs on the image's Node (`/usr/local/bin/node`), so a
 `mise use -g node@…` changes the agents' and your Node, not bb's.
 
+## GitHub App
+
+git and gh can act as a GitHub App instead of a personal login, across
+every account the app is installed on. Optional: without the Secret below,
+git and gh behave as before.
+
+**Pieces.** [`git-credential-github-app`](https://github.com/bdellegrazie/git-credential-github-app)
+mints installation tokens for git. `devbox-github-app refresh` (run by the
+entrypoint at every boot) lists the app's installations and writes
+`~/.config/git/github-app.gitconfig`: for each account, HTTPS URLs under
+`github.com/<account>/` (and SSH-style ones, rewritten to HTTPS) use that
+installation's token, cached until it expires. `/usr/local/bin/gh` is a
+wrapper around the real gh (`/usr/local/libexec/gh`) that sets `GH_TOKEN` to
+the token for the repo it's about to act on: `-R`/`--repo`, `$GH_REPO`, the
+repo argument of `gh repo …`, `gh api repos/OWNER/REPO/…`, or the checkout's
+`origin` remote. Accounts the app isn't installed on keep whatever credentials
+you had (`gh auth login` and so on). An explicit `GH_TOKEN`/`GITHUB_TOKEN` wins.
+
+**Setup.**
+
+1. Create a GitHub App (Settings → Developer settings → GitHub Apps), no
+   webhook needed. Repository permissions: Contents, Pull requests, Issues
+   and Workflows read & write (Workflows lets agents push changes under
+   `.github/workflows/`), Actions, Checks and Commit statuses read-only
+   (`gh pr checks`, `gh run`), Metadata read-only (required). Generate a
+   private key.
+2. Install the app on each account or org and choose the repositories.
+3. From this repo: `scripts/bb-github-app setup` (App ID and `.pem` path).
+   It writes the SOPS-encrypted `config/bb-github-app.secret.yaml` and adds
+   it to `core/kustomization.yaml`. Commit, push, reconcile `core`.
+4. `kubectl -n development rollout restart deploy/bb`, then in a terminal:
+   `devbox-github-app list`.
+
+After installing the app on another account, run `devbox-github-app
+refresh` (or restart). Key rotation: `scripts/bb-github-app update-key`.
+
+**Notes.**
+
+- Installation tokens can't call user endpoints: `gh api user`, `gh search`
+  and anything outside a repo fall back to gh's own login unless
+  `GITHUB_APP_DEFAULT_OWNER` names an installed account.
+- Commits keep the author in `~/.gitconfig`. To commit as the app, set
+  `user.name` to `<app-slug>[bot]` and `user.email` to
+  `<id>+<app-slug>[bot]@users.noreply.github.com`, where `<id>` comes from
+  `gh api users/<app-slug>%5Bbot%5D --jq .id`.
+- Pushes and PRs made with the app's token trigger workflows, unlike the
+  Actions `GITHUB_TOKEN`.
+- Anything running in the box can read the private key, and with it mint a
+  token for every installation, with all of the app's permissions. A token
+  broker such as Octo STS would keep the key out of the pod.
+- Git finds the generated config through `/etc/gitconfig` and through
+  `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` (image ENV and
+  profile.d), which load after `~/.gitconfig`. A tool that sets its own
+  `GIT_CONFIG_COUNT` drops the second include; the first still applies
+  unless `~/.gitconfig` resets github.com's helpers (`gh auth setup-git`
+  does).
+
 ## First deploy
 
 1. In pocket-id, create an OIDC client for bb with callback URL
@@ -72,7 +129,8 @@ bb itself always runs on the image's Node (`/usr/local/bin/node`), so a
 4. Merge the bump PR. Open `https://bb.${CLUSTER_DOMAIN}`, sign in, and sign
    the agents in from bb's onboarding.
 5. In a bb thread's terminal (or `kubectl -n development exec -it deploy/bb
-   -- su - dev`; a plain exec is root): `gh auth login`, then set up the Pi
+   -- su - dev`; a plain exec is root): `gh auth login` (not needed for
+   accounts covered by the [GitHub App](#github-app)), then set up the Pi
    bundle and its bb plugin:
 
    ```sh

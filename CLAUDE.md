@@ -30,6 +30,9 @@ scripts/cluster-secrets set|get|list|remove <KEY>
 # Manage garage S3 credentials in platform/garage/s3-keys.yaml
 scripts/garage-creds add|list|show|remove <name>
 
+# GitHub App for bb (git/gh in the devbox): writes config/bb-github-app.secret.yaml
+scripts/bb-github-app setup|show|update-key|remove
+
 # Cluster provisioning / upgrades (k0sctl config)
 k0sctl apply --config config/cluster.yaml
 ```

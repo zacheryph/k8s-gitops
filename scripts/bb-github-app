@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Manage the GitHub App that bb (services/development/bb.yaml) uses for git
+# and gh.
+#
+# The app ID and PEM private key go in one SOPS-encrypted Secret,
+# config/bb-github-app.secret.yaml (bb-github-app in the development
+# namespace), which core/kustomization.yaml includes. bb mounts it at
+# /var/run/secrets/github-app; the devbox image finds the app's installations
+# itself, so installation IDs are not stored.
+#
+# Usage:
+#   bb-github-app setup [APP_ID PEM_FILE]   # prompts when arguments are omitted
+#   bb-github-app show                      # decrypt and print the app ID and key fingerprint
+#   bb-github-app update-key <pem-file>     # rotate the private key
+#   bb-github-app remove                    # delete the Secret file and its kustomization entry
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SECRET_FILE="$REPO_ROOT/config/bb-github-app.secret.yaml"
+KUSTOMIZATION="$REPO_ROOT/core/kustomization.yaml"
+ENTRY="- ../config/bb-github-app.secret.yaml"
+
+_write_secret() {
+  local app_id="$1" pem_path="$2"
+  if ! grep -q 'PRIVATE KEY-----' "$pem_path"; then
+    echo "ERROR: $pem_path does not look like a PEM private key" >&2
+    exit 1
+  fi
+  {
+    cat <<YAML
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bb-github-app
+  namespace: development
+type: Opaque
+stringData:
+  app-id: "$app_id"
+  private-key.pem: |
+YAML
+    # Block scalar: sops --set can't take multi-line values.
+    sed 's/^/    /' "$pem_path"
+  } >"$SECRET_FILE"
+  echo "==> Encrypting $SECRET_FILE with SOPS..."
+  sops --encrypt --in-place "$SECRET_FILE"
+}
+
+_add_to_kustomization() {
+  grep -qxF -e "$ENTRY" "$KUSTOMIZATION" && return
+  # Right after the cluster-secrets entry, with the other config/ Secrets.
+  sed -i "\#^- ../config/secrets.yaml\$#a $ENTRY" "$KUSTOMIZATION"
+  grep -qxF -e "$ENTRY" "$KUSTOMIZATION" || {
+    echo "ERROR: could not add '$ENTRY' to $KUSTOMIZATION; add it by hand" >&2
+    exit 1
+  }
+  echo "==> Added the Secret to core/kustomization.yaml"
+}
+
+_next_steps() {
+  echo ""
+  echo "Next steps:"
+  echo "  1. git add config/bb-github-app.secret.yaml core/kustomization.yaml"
+  echo "  2. git commit -m '$1'"
+  echo "  3. git push, then: flux reconcile kustomization core --with-source"
+  echo "  4. kubectl -n development rollout restart deploy/bb   # picks up a new app ID"
+}
+
+cmd_setup() {
+  local app_id="${1:-}" pem_path="${2:-}"
+  [[ -n "$app_id" ]] || read -r -p "App ID: " app_id
+  [[ "$app_id" =~ ^[0-9]+$ ]] || { echo "ERROR: App ID must be numeric" >&2; exit 1; }
+  [[ -n "$pem_path" ]] || read -r -p "Path to private key .pem file: " pem_path
+  [[ -f "$pem_path" ]] || { echo "ERROR: $pem_path not found" >&2; exit 1; }
+
+  _write_secret "$app_id" "$pem_path"
+  _add_to_kustomization
+  _next_steps "chore(secrets): add bb GitHub App credentials"
+}
+
+cmd_show() {
+  [[ -f "$SECRET_FILE" ]] || { echo "Not set up (run: scripts/bb-github-app setup)"; exit 1; }
+  local app_id
+  app_id=$(sops --decrypt --extract '["stringData"]["app-id"]' "$SECRET_FILE")
+  echo "App ID: $app_id"
+  echo -n "Key SHA-256 (compare with the app's settings page): "
+  sops --decrypt --extract '["stringData"]["private-key.pem"]' "$SECRET_FILE" |
+    openssl rsa -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary | openssl base64
+}
+
+cmd_update_key() {
+  local pem_path="${1:?Usage: bb-github-app update-key <pem-file>}"
+  [[ -f "$SECRET_FILE" ]] || { echo "Not set up (run: scripts/bb-github-app setup)" >&2; exit 1; }
+  [[ -f "$pem_path" ]] || { echo "ERROR: $pem_path not found" >&2; exit 1; }
+  local app_id
+  app_id=$(sops --decrypt --extract '["stringData"]["app-id"]' "$SECRET_FILE")
+  _write_secret "$app_id" "$pem_path"
+  echo "==> Private key updated. The mounted file refreshes in place; no restart needed."
+  _next_steps "chore(secrets): rotate bb GitHub App private key"
+}
+
+cmd_remove() {
+  if [[ -f "$SECRET_FILE" ]]; then
+    rm "$SECRET_FILE"
+    echo "==> Removed config/bb-github-app.secret.yaml"
+  fi
+  if grep -qxF -e "$ENTRY" "$KUSTOMIZATION"; then
+    sed -i "\#^$ENTRY\$#d" "$KUSTOMIZATION"
+    echo "==> Removed it from core/kustomization.yaml"
+  fi
+  echo ""
+  echo "The core layer doesn't prune: also run"
+  echo "  kubectl -n development delete secret bb-github-app"
+  echo "then commit config/bb-github-app.secret.yaml and core/kustomization.yaml and push."
+}
+
+case "${1:-}" in
+  setup) shift; cmd_setup "$@" ;;
+  show) cmd_show ;;
+  update-key) shift; cmd_update_key "$@" ;;
+  remove) cmd_remove ;;
+  *)
+    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

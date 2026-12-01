@@ -72,7 +72,18 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
 ARG GH_VERSION=2.106.0
 RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH:-amd64}.tar.gz" \
     | tar -xz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' '*/share/man' \
- && gh --version
+ && mkdir -p /usr/local/libexec \
+ && mv /usr/local/bin/gh /usr/local/libexec/gh \
+ && /usr/local/libexec/gh --version
+
+# GitHub App credential helper for git; devbox-github-app configures it and
+# /usr/local/bin/gh (a wrapper around the real gh above) reuses its tokens.
+# renovate: datasource=github-releases depName=bdellegrazie/git-credential-github-app
+ARG GIT_CREDENTIAL_GITHUB_APP_VERSION=0.4.6
+RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=arm64;; esac \
+ && curl -fsSL "https://github.com/bdellegrazie/git-credential-github-app/releases/download/v${GIT_CREDENTIAL_GITHUB_APP_VERSION}/git-credential-github-app_v${GIT_CREDENTIAL_GITHUB_APP_VERSION}_Linux_${a}.tar.gz" \
+    | tar -xz -C /usr/local/bin git-credential-github-app \
+ && git-credential-github-app -version
 
 # Cluster tooling: kubectl, helm, flux, sops, yq
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
@@ -122,6 +133,8 @@ RUN userdel -r ubuntu 2>/dev/null || true \
 COPY rootfs/ /
 RUN chmod 0440 /etc/sudoers.d/dev \
  && chmod 0755 /usr/local/bin/devbox-entrypoint /usr/local/bin/devbox-apt \
+      /usr/local/bin/devbox-github-app /usr/local/bin/gh \
+ && gh --version \
  && cp -a /etc/skel/.config /home/dev/ && chown -R dev:dev /home/dev
 
 # Runtime installs go to $HOME, ahead of the image's copies on PATH.
@@ -132,7 +145,10 @@ ENV HOME=/home/dev \
     GOPATH=/home/dev/go \
     MISE_YES=1 \
     PATH=/home/dev/.local/share/mise/shims:/home/dev/.local/bin:/home/dev/.bun/bin:/home/dev/.cargo/bin:/home/dev/go/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games \
-    BB_TELEMETRY=false
+    BB_TELEMETRY=false \
+    GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=include.path \
+    GIT_CONFIG_VALUE_0=/home/dev/.config/git/github-app.gitconfig
 
 WORKDIR /home/dev
 EXPOSE 38886

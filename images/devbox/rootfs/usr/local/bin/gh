@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# gh wrapper; the real binary is /usr/local/libexec/gh.
+#
+# Unless GH_TOKEN or GITHUB_TOKEN is already set, gh runs with the GitHub App
+# installation token (devbox-github-app token) for the repository it is about
+# to act on, taken from the first of: -R/--repo, $GH_REPO, the repo argument
+# of `gh repo …`, a repos/OWNER/REPO path given to `gh api`, the current
+# checkout's origin remote (else its first remote), $GITHUB_APP_DEFAULT_OWNER.
+# When none of those is covered by an installation, gh uses its own login.
+REAL=/usr/local/libexec/gh
+
+# OWNER/REPO from OWNER/REPO, github.com/OWNER/REPO or a github.com git URL.
+normalize() {
+  local r=${1%/}
+  r=${r%.git}
+  case $r in
+    https://github.com/* | http://github.com/*) r=${r#*://github.com/} ;;
+    ssh://git@github.com/*) r=${r#ssh://git@github.com/} ;;
+    git@github.com:*) r=${r#git@github.com:} ;;
+    github.com/*) r=${r#github.com/} ;;
+    *://* | *@*:*) return 1 ;;
+  esac
+  [[ $r =~ ^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$ ]] || return 1
+  echo "$r"
+}
+
+target() {
+  local a prev="" url remote
+  for a in "$@"; do
+    [ "$a" = -- ] && break
+    case $prev in -R | --repo) normalize "$a"; return ;; esac
+    case $a in
+      --repo=*) normalize "${a#--repo=}"; return ;;
+      -R?*) normalize "${a#-R}"; return ;;
+    esac
+    prev=$a
+  done
+  if [ -n "${GH_REPO:-}" ]; then
+    normalize "$GH_REPO"
+    return
+  fi
+  case ${1:-} in
+    api)
+      for a in "${@:2}"; do
+        # {owner}/{repo} placeholders fall through to the checkout's remote.
+        if [[ $a =~ ^/?repos/([^/{}]+)/([^/?{}]+) ]]; then
+          echo "${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+          return
+        fi
+      done
+      ;;
+    repo)
+      for a in "${@:3}"; do
+        case $a in -*) continue ;; esac
+        normalize "$a" && return
+      done
+      ;;
+  esac
+  url=$(git remote get-url origin 2>/dev/null) || {
+    remote=$(git remote 2>/dev/null | head -n1)
+    [ -n "$remote" ] && url=$(git remote get-url "$remote" 2>/dev/null)
+  }
+  if [ -n "${url:-}" ] && normalize "$url"; then
+    return
+  fi
+  [ -n "${GITHUB_APP_DEFAULT_OWNER:-}" ] && echo "$GITHUB_APP_DEFAULT_OWNER"
+}
+
+if [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ] &&
+  [ -f "$HOME/.config/git/github-app.gitconfig" ]; then
+  if repo=$(target "$@") && [ -n "$repo" ] &&
+    token=$(devbox-github-app token "$repo" 2>/dev/null) && [ -n "$token" ]; then
+    export GH_TOKEN="$token"
+  fi
+fi
+exec "$REAL" "$@"

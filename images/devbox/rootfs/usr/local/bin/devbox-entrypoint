@@ -7,8 +7,9 @@
 # script as dev.
 #
 # As dev: copy any missing default files into $HOME, install the tools in
-# mise's global config (only the missing ones), run ~/.config/devbox/startup.sh
-# when present, then exec the command (bb by default).
+# mise's global config (only the missing ones), write the GitHub App git
+# config (devbox-github-app), run ~/.config/devbox/startup.sh when present,
+# then exec the command (bb by default).
 #
 # Setup failures are logged and skipped: a bad package name must not keep the
 # box from starting.
@@ -55,6 +56,12 @@ if [ -f "$HOME/.config/mise/config.toml" ]; then
   if ! mise install >&2; then
     log "warning: mise install failed; run it in a terminal to see why"
   fi
+fi
+
+# GitHub App credentials for git/gh, when the bb-github-app Secret is mounted.
+# On failure (GitHub unreachable) the previous config on the volume stays.
+if ! devbox-github-app refresh; then
+  log "warning: GitHub App setup failed; run devbox-github-app refresh in a terminal to see why"
 fi
 
 if [ -f "$CONF/startup.sh" ]; then

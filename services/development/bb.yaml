@@ -136,6 +136,19 @@ spec:
         existingClaim: bb-home
         globalMounts:
           - path: /home/dev
+      # GitHub App (app-id, private-key.pem) for git and gh; see
+      # images/devbox/README.md. Optional, so bb starts without it. Created by
+      # scripts/bb-github-app in config/bb-github-app.secret.yaml.
+      github-app:
+        type: custom
+        volumeSpec:
+          secret:
+            secretName: bb-github-app
+            optional: true
+            defaultMode: 288 # 0440: root, plus the fsGroup (dev) can read
+        globalMounts:
+          - path: /var/run/secrets/github-app
+            readOnly: true
       # Headless browsers (Playwright) need more than the default 64Mi.
       shm:
         type: emptyDir
