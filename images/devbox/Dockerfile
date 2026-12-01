@@ -24,7 +24,7 @@ RUN apt-get update \
 # Node.js (bb supports 22.19, 24 and 26; Pi needs 24+). Node 25+ no longer
 # bundles corepack (pnpm/yarn shims), so it comes from npm.
 # renovate: datasource=node-version depName=node versioning=node
-ARG NODE_VERSION=26.13.1
+ARG NODE_VERSION=26.14.0
 # renovate: datasource=npm depName=corepack
 ARG COREPACK_VERSION=0.36.0
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
