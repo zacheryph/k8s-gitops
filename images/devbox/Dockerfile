@@ -24,7 +24,7 @@ RUN apt-get update \
 # Node.js (bb supports 22.19, 24 and 26; Pi needs 24+). Node 25+ no longer
 # bundles corepack (pnpm/yarn shims), so it comes from npm.
 # renovate: datasource=node-version depName=node versioning=node
-ARG NODE_VERSION=26.13.1
+ARG NODE_VERSION=26.14.0
 # renovate: datasource=npm depName=corepack
 ARG COREPACK_VERSION=0.36.0
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.11.14
+ARG MISE_VERSION=2026.11.16
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -103,7 +103,7 @@ ARG BB_VERSION=0.50.1
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.7.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.332
+ARG CLAUDE_CODE_VERSION=2.1.333
 # renovate: datasource=npm depName=@openai/codex
 ARG CODEX_VERSION=0.172.0
 RUN npm install -g --no-fund --no-audit \
