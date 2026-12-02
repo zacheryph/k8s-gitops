@@ -9,3 +9,4 @@ resources:
 - forgejo-runner-secret.yaml
 - forgejo-runner-repo.yaml
 - bb.yaml
+- paseo.yaml
