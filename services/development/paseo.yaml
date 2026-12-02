@@ -1,0 +1,196 @@
+# Paseo runs alongside bb in its own devbox pod with an independent home.
+# Browser access: https://paseo.${CLUSTER_DOMAIN}, protected by Envoy OIDC
+# and Paseo's daemon password. No public DNS annotation or Tailscale Ingress.
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: paseo-credentials
+  namespace: development
+stringData:
+  password: ${PASEO_PASSWORD}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: paseo-oidc-credentials
+  namespace: development
+stringData:
+  client-id: ${OIDC_PASEO_CLIENT_ID}
+  client-secret: ${OIDC_PASEO_CLIENT_SECRET}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paseo-home
+  namespace: development
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 100Gi
+  storageClassName: longhorn
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name paseo
+  namespace: development
+spec:
+  # The first devbox image-bump PR enables this after publishing Paseo.
+  suspend: true # devbox-bootstrap
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  values:
+    defaultPodOptions:
+      # No cluster API access by default; give it a kubeconfig in $HOME if wanted.
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+
+    controllers:
+      paseo:
+        # One RWO volume: the old pod must let go before the new one mounts it.
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/zacheryph/devbox
+              # Bumped by the devbox workflow's PR after each image build.
+              tag: sha-81d6b581f075992f0c974eb1259a825d0dea1115@sha256:35bec87c4703d02ad1676aa5a58438083286123be16f9c2abc34a77400e33d64
+            # Override CMD only: keep tini and the devbox setup/privilege drop.
+            # Pin the daemon to the image's Node for its native modules.
+            args:
+              - /usr/local/bin/node
+              - /usr/local/lib/node_modules/@getpaseo/cli/bin/paseo
+              - daemon
+              - run
+            # The entrypoint starts as root to reinstall the apt packages listed
+            # in ~/.config/devbox/apt-packages, then drops to uid 1000 (dev).
+            env:
+              PASEO_HOME: /home/dev/.paseo
+              PASEO_LISTEN: "0.0.0.0:6767"
+              PASEO_WEB_UI_ENABLED: "true"
+              PASEO_HOSTNAMES: "paseo.${CLUSTER_DOMAIN}"
+              # k0s's default pod CIDR; only Envoy can reach this port below.
+              PASEO_TRUSTED_PROXIES: "10.244.0.0/16"
+              # Keep all access on the OIDC route; no relay bypass.
+              PASEO_RELAY_ENABLED: "false"
+              PASEO_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: paseo-credentials
+                    key: password
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: &port 6767
+                  periodSeconds: 5
+                  # The first boot and every apt/mise change install before paseo starts.
+                  failureThreshold: 120
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi
+              # Agents run builds and test suites in here.
+              limits:
+                memory: 8Gi
+
+    service:
+      app:
+        type: ClusterIP
+        forceRename: paseo
+        controller: paseo
+        ports:
+          http:
+            port: *port
+
+    route:
+      app:
+        enabled: true
+        kind: HTTPRoute
+        labels:
+          cluster.routine.sh/oidc-credentials: paseo-oidc-credentials
+        hostnames: ["paseo.${CLUSTER_DOMAIN}"]
+        # No dns.routine.sh/external annotation: AdGuard DNS only.
+        parentRefs:
+          - name: external
+            namespace: gateway
+        rules:
+          - backendRefs:
+              - identifier: app
+            # Paseo streams agent and terminal output over WebSockets.
+            timeouts:
+              request: "0s"
+
+    persistence:
+      home:
+        existingClaim: paseo-home
+        globalMounts:
+          - path: /home/dev
+      # Headless browsers (Playwright) need more than the default 64Mi.
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        globalMounts:
+          - path: /dev/shm
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: paseo-ingress-only
+  namespace: development
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: paseo
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: external
+              gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      ports:
+        - protocol: TCP
+          port: 6767

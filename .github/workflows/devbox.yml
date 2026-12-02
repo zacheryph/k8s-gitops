@@ -43,7 +43,7 @@ jobs:
         run: |
           docker run --rm --entrypoint bash devbox:test -lc '
             set -e
-            for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex bb git rg fd jq; do
+            for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex bb paseo git rg fd jq; do
               command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
             done
             go version && helm version --short && node --version'
@@ -54,6 +54,55 @@ jobs:
           done
           docker logs devbox
           exit 1
+
+      - name: Smoke test Paseo
+        run: |
+          set -euo pipefail
+          trap 'docker logs devbox-paseo; docker rm -f devbox-paseo' EXIT
+          docker run -d --name devbox-paseo -p 127.0.0.1:6767:6767 \
+            -e PASEO_LISTEN=0.0.0.0:6767 \
+            -e PASEO_WEB_UI_ENABLED=true \
+            -e PASEO_RELAY_ENABLED=false \
+            -e PASEO_HOSTNAMES=paseo.example.test \
+            -e PASEO_PASSWORD=ci-smoke-test \
+            devbox:test /usr/local/bin/node \
+            /usr/local/lib/node_modules/@getpaseo/cli/bin/paseo daemon run
+          ready=false
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:6767/api/health; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          [ "$ready" = true ]
+          # The bundled UI loads, but daemon APIs require the password.
+          curl -fsS -H 'Host: paseo.example.test' http://127.0.0.1:6767/ -o /tmp/paseo-web-ui.html
+          grep -qi '<!doctype html' /tmp/paseo-web-ui.html
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:6767/api/status)" = 401 ]
+          curl -fsS -H 'Authorization: Bearer ci-smoke-test' http://127.0.0.1:6767/api/status
+          # Host validation must reject names outside the configured allowlist.
+          [ "$(curl -sS -H 'Host: untrusted.example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:6767/api/health)" = 403 ]
+          docker exec --user dev devbox-paseo test -d /home/dev/.paseo
+          # Confirm the supervisor uses the image's Node as the unprivileged user.
+          docker exec --user dev devbox-paseo sh -c '
+            for pid in $(pgrep -u dev -f "^Paseo Supervisor$"); do
+              [ "$(readlink /proc/$pid/exe)" = /usr/local/bin/node ] && exit 0
+            done
+            exit 1'
+          # Exercise node-pty: a healthy HTTP server alone does not test terminals.
+          docker exec --user dev devbox-paseo /usr/local/bin/node -e '
+            const { createRequire } = require("node:module");
+            const cli = createRequire("/usr/local/lib/node_modules/@getpaseo/cli/bin/paseo");
+            const server = createRequire(cli.resolve("@getpaseo/server"));
+            const terminal = server("node-pty").spawn("/bin/sh", ["-c", "printf paseo-pty-ok"], { env: process.env });
+            let output = "";
+            const timeout = setTimeout(() => process.exit(1), 10000);
+            terminal.onData(data => { output += data; });
+            terminal.onExit(({ exitCode }) => {
+              clearTimeout(timeout);
+              process.exit(exitCode === 0 && output.includes("paseo-pty-ok") ? 0 : 1);
+            });'
 
       - name: Login to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -71,7 +120,7 @@ jobs:
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           cache-from: type=gha,scope=devbox
 
-      - name: Open PR to update the bb image
+      - name: Open PR to update the devbox deployments
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -84,8 +133,10 @@ jobs:
           git checkout -b "${BRANCH}"
           sed -i \
             "s|tag: sha-.*@sha256:.*|tag: sha-${SHA}@${DIGEST}|" \
-            services/development/bb.yaml
-          git add services/development/bb.yaml
+            services/development/bb.yaml services/development/paseo.yaml
+          # First rollout: enable Paseo only with a smoke-tested image containing it.
+          sed -i 's/^  suspend: true # devbox-bootstrap$/  suspend: false/' services/development/paseo.yaml
+          git add services/development/bb.yaml services/development/paseo.yaml
           git commit -m "chore(deps): update devbox to sha-${SHORT_SHA}"
           git push origin "${BRANCH}"
           gh pr create \

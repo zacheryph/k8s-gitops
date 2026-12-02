@@ -96,23 +96,28 @@ RUN arch="${TARGETARCH:-amd64}" \
  && chmod +x /usr/local/bin/kubectl /usr/local/bin/sops /usr/local/bin/yq \
  && kubectl version --client && helm version --short && flux --version && sops --version && yq --version
 
-# bb and the agent CLIs it drives. These are the image's copies; a newer one
+# bb, Paseo and the agent CLIs they drive. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=bb-app
 ARG BB_VERSION=0.50.1
+# renovate: datasource=npm depName=@getpaseo/cli
+ARG PASEO_VERSION=0.18.2
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.7.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
 ARG CLAUDE_CODE_VERSION=2.1.333
 # renovate: datasource=npm depName=@openai/codex
 ARG CODEX_VERSION=0.172.0
+# npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
+      --allow-scripts=better-sqlite3,esbuild,msgpackr-extract,node-pty \
       "bb-app@${BB_VERSION}" \
+      "@getpaseo/cli@${PASEO_VERSION}" \
       "@earendil-works/pi-coding-agent@${PI_VERSION}" \
       "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
       "@openai/codex@${CODEX_VERSION}" \
  && npm cache clean --force \
- && bb-app --help >/dev/null && pi --version && claude --version && codex --version
+ && bb-app --help >/dev/null && paseo --version && pi --version && claude --version && codex --version
 
 # The `dev` user (uid/gid 1000) owns /home/dev, which is the persistent volume.
 RUN userdel -r ubuntu 2>/dev/null || true \
@@ -135,7 +140,7 @@ ENV HOME=/home/dev \
     BB_TELEMETRY=false
 
 WORKDIR /home/dev
-EXPOSE 38886
+EXPOSE 38886 6767
 
 # The entrypoint starts as root to reinstall persisted apt packages, then
 # drops to `dev`. bb binds 0.0.0.0 here: its API is unauthenticated, so the

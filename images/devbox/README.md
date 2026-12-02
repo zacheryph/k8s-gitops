@@ -7,10 +7,14 @@ Code and Codex. Deployed by [`services/development/bb.yaml`](../../services/deve
 at `https://bb.${CLUSTER_DOMAIN}` (OIDC web route), with a dedicated
 Tailscale Ingress at `https://bb.${TAILSCALE_TAILNET_DOMAIN}`.
 
+Paseo is also installed in the image and runs in a separate deployment at
+`https://paseo.${CLUSTER_DOMAIN}`, behind OIDC. See [Paseo](#paseo) below.
+
 Built by [`.github/workflows/devbox.yml`](../../.github/workflows/devbox.yml)
 on every push to `main` touching this directory. The workflow smoke-tests the
 image, pushes `ghcr.io/zacheryph/devbox:sha-<commit>` and opens a PR that
-pins the new digest in `bb.yaml`. Renovate bumps the base image and every
+pins the new digest in both `bb.yaml` and `paseo.yaml`. Renovate bumps the base
+image and every
 `ARG *_VERSION` (each has a `# renovate:` comment).
 
 ## What's in it
@@ -20,7 +24,7 @@ Ubuntu 26.04, user `dev` (uid 1000) with passwordless sudo.
 | Kind      | Baked in                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | Languages | Node.js 26 (+ corepack: pnpm, yarn), Bun, Go, Python 3 + uv                                      |
-| Agents    | bb, Pi, Claude Code, Codex                                                                       |
+| Agents    | bb, Paseo, Pi, Claude Code, Codex                                                                |
 | CLIs      | gh, git, git-lfs, kubectl, helm, flux, sops, yq, jq, ripgrep, fd, fzf, tmux, vim, sqlite3, psql |
 | Build     | build-essential, pkg-config, libssl-dev, python3-dev, shellcheck                                 |
 | Installer | mise (any other language or CLI)                                                                 |
@@ -188,3 +192,73 @@ docker run --rm -p 38886:38886 -v devbox-home:/home/dev devbox
 
 Then open `http://localhost:38886`. The default command binds `0.0.0.0`
 inside the container; don't publish the port beyond localhost.
+
+## Paseo
+
+[`services/development/paseo.yaml`](../../services/development/paseo.yaml)
+runs the same devbox image with its command overridden to
+`/usr/local/bin/node /usr/local/lib/node_modules/@getpaseo/cli/bin/paseo daemon run`.
+The image still defaults to bb. Both deployments retain the devbox entrypoint,
+uid 1000, persistent runtime installs, mise setup, and startup script support.
+The fixed Node path keeps Paseo's native modules on the runtime they were built for.
+
+Paseo has its own 100Gi Longhorn PVC, `paseo-home`, mounted at `/home/dev`.
+It does not share `bb-home`: authenticate the agent CLIs and `gh` separately,
+and clone the repositories you want in `~/src`. Paseo state, worktrees, provider
+credentials, and runtime installs persist on this volume. No bb history or
+plugins are migrated.
+
+### Setup and rollout
+
+1. Create a Pocket-ID OIDC client with callback
+   `https://paseo.${CLUSTER_DOMAIN}/oauth2/callback`. Store its credentials and
+   a strong daemon password using the existing cluster-secret workflow:
+
+   ```sh
+   scripts/cluster-secrets set OIDC_PASEO_CLIENT_ID
+   scripts/cluster-secrets set OIDC_PASEO_CLIENT_SECRET
+   scripts/cluster-secrets set PASEO_PASSWORD
+   ```
+
+2. Merge the image/deployment changes. Paseo's HelmRelease initially stays
+   suspended because the currently pinned devbox image does not contain Paseo.
+   The devbox workflow builds and smoke-tests both bb and Paseo, publishes the
+   image, and opens a digest-bump PR for both deployments. That PR also sets
+   Paseo's `spec.suspend` to `false`. Merge the bump PR to start Paseo.
+3. Open `https://paseo.${CLUSTER_DOMAIN}`, complete Pocket-ID login, then enter
+   the daemon password when Paseo requests it. Sign in to your providers, or
+   use `kubectl -n development exec -it deploy/paseo -- su - dev` to run their
+   login commands and `gh auth login`.
+
+The HTTPRoute carries the OIDC credentials label for the existing policy
+controller and intentionally omits `dns.routine.sh/external`. AdGuard publishes
+internal DNS; Cloudflare does not publish this hostname. The shared Gateway is
+named `external`, as with the other internal services; absence of public DNS
+does not itself prevent a client reaching that Gateway by a supplied Host/SNI.
+OIDC and the daemon password remain required. There is no Tailscale Ingress,
+NodePort, or LoadBalancer service, and the Paseo relay is explicitly disabled.
+Native clients that cannot complete browser OIDC are not exposed a bypass route.
+
+The ingress NetworkPolicy permits port 6767 only from the shared Envoy Gateway
+pods. Probes use Paseo's unauthenticated `/api/health` endpoint. The daemon
+allows only the configured hostname (plus Paseo's built-in localhost/IP hosts),
+trusts forwarded headers from the default k0s pod CIDR `10.244.0.0/16`, and
+serves the bundled web UI. Adjust the trusted proxy CIDR if the cluster's pod
+network is changed; never disable hostname validation to fix proxy issues.
+
+### Verify after rollout
+
+```sh
+flux reconcile kustomization services-development --with-source
+flux reconcile helmrelease paseo -n development
+kubectl -n development rollout status deploy/paseo
+kubectl -n development get httproute,securitypolicy,networkpolicy,svc,pvc
+```
+
+Verify that the route is accepted and the generated `paseo-oidc` policy
+is accepted before relying on browser access. Check an unauthenticated request
+redirects to Pocket-ID, browser login and the daemon password succeed, WebSocket
+agent/terminal output works over HTTPS, and unrelated cluster pods cannot
+access the backend directly. Confirm internal DNS resolves the hostname and
+there is no public Cloudflare record. After a pod restart, check repositories
+and provider logins persist. bb should continue working independently.
