@@ -143,8 +143,6 @@ spec:
       app:
         enabled: true
         kind: HTTPRoute
-        labels:
-          cluster.routine.sh/oidc-credentials: paseo-oidc-credentials
         hostnames: ["paseo.${CLUSTER_DOMAIN}"]
         # No dns.routine.sh/external annotation: AdGuard DNS only.
         parentRefs:
