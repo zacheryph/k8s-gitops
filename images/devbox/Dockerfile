@@ -2,7 +2,7 @@
 # default. Runtimes and CLIs baked in here live under /usr/local and are
 # replaced on every image bump; anything installed at runtime goes into
 # /home/dev (a PVC in the cluster) and survives restarts. See README.md.
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -53,7 +53,7 @@ RUN curl -fsSL "https://dl.google.com/go/go${GO_VERSION}.linux-${TARGETARCH:-amd
 
 # uv (Python toolchains and tools)
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.10
+ARG UV_VERSION=0.13.12
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
  && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${a}-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.11.16
+ARG MISE_VERSION=2026.12.2
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -99,15 +99,15 @@ RUN arch="${TARGETARCH:-amd64}" \
 # bb, Paseo and the agent CLIs they drive. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=bb-app
-ARG BB_VERSION=0.50.1
+ARG BB_VERSION=0.51.0
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.18.2
+ARG PASEO_VERSION=0.19.0
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.7.0
+ARG PI_VERSION=1.8.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.333
+ARG CLAUDE_CODE_VERSION=2.1.335
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION=0.172.0
+ARG CODEX_VERSION=0.173.0
 # npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
       --allow-scripts=better-sqlite3,esbuild,msgpackr-extract,node-pty \
