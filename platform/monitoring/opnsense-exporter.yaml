@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
         - name: opnsense-exporter
-          image: ghcr.io/athennamind/opnsense-exporter:0.0.20@sha256:4e2b8ba8be111455090664e161c5dc68ab7706e3eb4dcfae40609e5fc33e959c
+          image: ghcr.io/athennamind/opnsense-exporter:0.0.22@sha256:401499b59154d320de6a48875caea06483139b9cfda8940380daf3a987d3d4d5
           args:
             - "--log.level=info"
             - "--log.format=json"
