@@ -44,7 +44,7 @@ metadata:
   namespace: development
 spec:
   # The first devbox image-bump PR enables this after publishing Paseo.
-  suspend: true # devbox-bootstrap
+  suspend: false
   interval: 1h
   chartRef:
     kind: OCIRepository
@@ -68,7 +68,7 @@ spec:
             image:
               repository: ghcr.io/zacheryph/devbox
               # Bumped by the devbox workflow's PR after each image build.
-              tag: sha-81d6b581f075992f0c974eb1259a825d0dea1115@sha256:35bec87c4703d02ad1676aa5a58438083286123be16f9c2abc34a77400e33d64
+              tag: sha-ea70365ee37df2896f7d7e190d0ac6bc86831506@sha256:21aed3b26b2ef755318e2ae2072bcc9b91dfdaba0fa7bcae44df991b0b0d2b84
             # Override CMD only: keep tini and the devbox setup/privilege drop.
             # Pin the daemon to the image's Node for its native modules.
             args:
