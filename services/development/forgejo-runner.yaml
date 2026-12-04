@@ -90,7 +90,7 @@ spec:
       podspec-buildah.yaml: |-
         containers:
           - name: main
-            image: quay.io/buildah/stable:v1.46.1@sha256:04901e724c5d1db62672c48472fe4b2b85daeb910d8a6f48fb5c4910dbba52bc
+            image: quay.io/buildah/stable:v1.46.1@sha256:c3d8e60abb6f380a8b15ef533f6a90a379458502c17b84c385ac12c551da32ad
             imagePullPolicy: IfNotPresent
             securityContext:
               privileged: true
