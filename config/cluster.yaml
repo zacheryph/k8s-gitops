@@ -13,6 +13,16 @@ spec:
         name: k0s-inwin
       spec:
         network:
+          kuberouter:
+            # The CNI bridge plugin's ipMasq SNATs pod traffic leaving the node
+            # to the node IP, but it only exempts the node's own /24. kube-router
+            # NetworkPolicies then see a node IP instead of the source pod IP and
+            # REJECT cross-node traffic to isolated pods (e.g. Envoy -> paseo/bb).
+            # kube-router's own masquerade already covers external traffic and
+            # correctly exempts all pod subnets, so the CNI one must stay off.
+            # Explicit false (the default) so a stale /etc/cni/net.d render can
+            # never silently turn it back on.
+            ipMasq: false
           kubeProxy:
             mode: ipvs
             ipvs:
