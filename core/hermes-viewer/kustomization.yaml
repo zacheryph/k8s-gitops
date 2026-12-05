@@ -1,16 +1,4 @@
-# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
----
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Pin all resources in this dir to the `automation` namespace so the SA
-# token is co-located with the Hermes pod. ClusterRoleBinding and
-# ClusterRole are cluster-scoped and unaffected by this directive.
-namespace: automation
 resources:
-  - routine-github-app-key.secret.yaml
-  - serviceaccount.yaml
-  - binding.yaml
-  - operators-rbac.yaml
-  - nodes-rbac.yaml
-  - gateway-rbac.yaml
-  - read-all-rbac.yaml
+  - receipt.yaml
