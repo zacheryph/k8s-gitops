@@ -62,6 +62,52 @@ offers a **Sign in** button for each), `~/.ssh`, bb's own data in `~/.bb`.
 bb itself always runs on the image's Node (`/usr/local/bin/node`), so a
 `mise use -g node@…` changes the agents' and your Node, not bb's.
 
+## Octo STS authentication
+
+Workloads can opt in to GitHub authentication without holding the App's key.
+Set `OCTO_STS_IDENTITY` to the trust-policy name and mount a projected
+service-account token at `/var/run/secrets/octo-sts/token`. The entrypoint runs
+`devbox-octo-sts refresh` to configure HTTPS git credentials. With no token or
+identity it generates no config; personal git/gh authentication stays available.
+
+- `OCTO_STS_URL`: broker URL, default `http://octo-sts.security.svc`.
+- `OCTO_STS_TOKEN_FILE`: projected JWT path, default above. Read on each exchange
+  so kubelet rotation works. This is not a GitHub token or an App private key.
+- `OCTO_STS_IDENTITY`: required policy name, with no workload-specific default.
+- `OCTO_STS_DEFAULT_OWNER`: optional owner for gh commands without a repository.
+
+`devbox-octo-sts token OWNER[/REPO]` requests an **owner-scoped** token using
+`OWNER/.github` → `.github/chainguard/IDENTITY.sts.yaml`. Policies must enumerate
+repositories, exclude `.github`, and grant only needed permissions. See
+[broker setup and policy security](../../docs/octo-sts.md) after the infrastructure
+PR merges. `devbox-octo-sts check OWNER` displays JWT claims and accessible
+repositories without printing either token. `token` deliberately prints a
+credential for scripting; do not put its output in logs.
+
+Tokens are cached privately per owner, broker, identity and JWT path for 55
+minutes. Git rejection (`erase`) clears the cached token. Restarting a pod
+clears the default `/tmp` cache. Exchange JWTs remain valid until their expiry;
+GitHub tokens already issued last up to an hour.
+
+Git uses the helper before personal gh login, even after `gh auth setup-git`.
+SSH remotes keep their SSH behavior: use HTTPS for Octo STS. A missing policy
+(404) falls through to personal gh login; other exchange errors stop git/gh.
+The broker may cache missing policies for five minutes.
+
+The gh wrapper uses explicit `-R`/`--repo`, `GH_REPO`, `gh repo OWNER/REPO`,
+repository API paths, or the checkout remote to choose an owner. Explicit
+`GH_TOKEN`/`GITHUB_TOKEN` takes precedence; authentication commands and explicit
+enterprise hosts use gh directly. User API endpoints use personal login.
+The real gh is `/usr/local/libexec/gh`.
+
+The generated config is `~/.config/git/octo-sts.gitconfig`, included from
+`/etc/gitconfig` and again via `GIT_CONFIG_COUNT` after `~/.gitconfig`. Login
+shells restore that include after `su - dev`; the generated file also stores
+the non-secret broker URL, identity and JWT path for shells with a cleared ENV. Tools replacing `GIT_CONFIG_COUNT`
+can override the latter include. Re-run `devbox-octo-sts refresh` after changing
+configuration. Any process in the workload can use its JWT and cached tokens;
+use separate pods and policies when different access boundaries are needed.
+
 ## First deploy
 
 1. In pocket-id, create an OIDC client for bb with callback URL

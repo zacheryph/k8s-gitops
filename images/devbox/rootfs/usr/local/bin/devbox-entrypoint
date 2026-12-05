@@ -57,6 +57,11 @@ if [ -f "$HOME/.config/mise/config.toml" ]; then
   fi
 fi
 
+# Generates no credentials/config unless a workload opts in with a JWT and identity.
+if ! devbox-octo-sts refresh; then
+  log "warning: Octo STS git setup failed; run devbox-octo-sts refresh for details"
+fi
+
 if [ -f "$CONF/startup.sh" ]; then
   log "running $CONF/startup.sh"
   bash "$CONF/startup.sh" >&2 || log "warning: startup.sh exited with $?"

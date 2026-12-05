@@ -1,0 +1,4 @@
+# Generated only for workloads configured for Octo STS. The environment
+# include loads again after ~/.gitconfig so gh auth setup-git cannot override it.
+[include]
+	path = /home/dev/.config/git/octo-sts.gitconfig
