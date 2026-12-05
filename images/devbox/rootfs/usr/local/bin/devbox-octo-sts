@@ -46,8 +46,15 @@ exchange() {
   code=${out##*$'\n'}
   out=${out%$'\n'*}
   if [ "$code" = 200 ]; then
-    jq -er '.token | strings | select(test("^[A-Za-z0-9_]+$"))' <<<"$out" && return 0
-    echo "octo-sts: $owner: no token in the response" >&2
+    # Installation tokens are opaque. Accept the RFC 6750 bearer-token
+    # alphabet, including base64url/JWT punctuation and optional padding.
+    # Reject whitespace/control characters to keep headers and git's
+    # credential protocol safe. Never include the response in diagnostics.
+    jq -er '
+      select(type == "object") | .token | strings
+      | select(test("\\A[A-Za-z0-9._~+/-]+=*\\z"))
+    ' <<<"$out" 2>/dev/null && return 0
+    echo "octo-sts: $owner: missing or invalid token in the response" >&2
     return 1
   fi
   msg=$(jq -r '.message // empty' <<<"$out" 2>/dev/null || true)
