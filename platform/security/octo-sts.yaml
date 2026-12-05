@@ -1,0 +1,160 @@
+# Octo STS (github.com/octo-sts/app): a token broker for the GitHub App.
+#
+# Only this pod holds the app's private key. Workloads send it their
+# Kubernetes service-account token; it verifies the token against the
+# cluster's OIDC keys, reads a trust policy from GitHub
+# (<owner>/.github/.github/chainguard/<identity>.sts.yaml), and returns an
+# installation token limited to that policy's repositories and permissions.
+# docs/octo-sts.md covers setup, issuer discovery and trust policies.
+#
+# In-cluster only: http://octo-sts.security.svc/sts/exchange. The app ID and
+# key are in octo-sts-github-app (platform/security/octo-sts-github-app.secret.yaml,
+# written by scripts/octo-sts).
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/v1/clusterrolebinding.json
+# Octo STS fetches https://kubernetes.default.svc/.well-known/openid-configuration
+# and the JWKS it names without credentials. k0s turns anonymous auth off, so
+# config/cluster.yaml lets anonymous requests reach those two paths only
+# (AuthenticationConfiguration), and this binding lets them read them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: service-account-issuer-discovery-unauthenticated
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:service-account-issuer-discovery
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:unauthenticated
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: octo-sts
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  interval: 1h
+  values:
+    defaultPodOptions:
+      # Octo STS never calls the Kubernetes API; discovery is anonymous.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      octo-sts:
+        annotations:
+          # The key is read at startup: restart when the Secret changes.
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/octo-sts/app
+              tag: 0.14.4@sha256:d679133fa8b824718f828290bdb1a6353c32989718cc31418a0bb783a20781d9
+            env:
+              PORT: &port 8080
+              # Audience required of workload tokens unless a policy overrides it.
+              STS_DOMAIN: octo-sts.security.svc
+              GITHUB_APP_IDS:
+                valueFrom:
+                  secretKeyRef:
+                    name: octo-sts-github-app
+                    key: app-id
+              APP_SECRET_CERTIFICATE_FILE: /var/run/secrets/github-app/private-key.pem
+              # Only this cluster's service-account issuer (k0s's default).
+              # Trust policies must name the same string.
+              OCTOSTS_ALLOWED_ISSUERS: https://kubernetes.default.svc
+              # The apiserver is on a private address (the default, stated).
+              OCTOSTS_OIDC_BLOCK_PRIVATE_IPS: "false"
+              # Trust the cluster CA (for kubernetes.default.svc) on top of
+              # the image's public roots (for api.github.com).
+              SSL_CERT_DIR: /var/run/kube-ca
+              METRICS_PORT: &metrics 2112
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness: *probes
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+
+    service:
+      app:
+        controller: octo-sts
+        forceRename: octo-sts
+        ports:
+          http:
+            port: 80
+            targetPort: *port
+          metrics:
+            port: *metrics
+
+    serviceMonitor:
+      main:
+        service:
+          identifier: app
+        endpoints:
+          - port: metrics
+
+    persistence:
+      github-app:
+        type: secret
+        name: octo-sts-github-app
+        defaultMode: 288 # 0440: readable through the fsGroup
+        globalMounts:
+          - path: /var/run/secrets/github-app
+            readOnly: true
+      kube-ca:
+        type: configMap
+        name: kube-root-ca.crt
+        globalMounts:
+          - path: /var/run/kube-ca
+            readOnly: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+# No exchange callers yet. Each workload integration adds its own ingress
+# rule; monitoring may scrape metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: octo-sts-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: octo-sts
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 2112
