@@ -30,6 +30,9 @@ scripts/cluster-secrets set|get|list|remove <KEY>
 # Manage garage S3 credentials in platform/garage/s3-keys.yaml
 scripts/garage-creds add|list|show|remove <name>
 
+# Octo STS broker credentials (key stays in the security namespace)
+scripts/octo-sts setup|show|update-key
+
 # Cluster provisioning / upgrades (k0sctl config)
 k0sctl apply --config config/cluster.yaml
 ```

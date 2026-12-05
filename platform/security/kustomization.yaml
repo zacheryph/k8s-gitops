@@ -7,3 +7,5 @@ resources:
 - namespace.yaml
 - pocket-id.yaml
 - oidc-policy-controller.yaml
+- octo-sts.yaml
+- octo-sts-github-app.secret.yaml
