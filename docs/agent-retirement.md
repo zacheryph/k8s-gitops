@@ -1,5 +1,11 @@
 # Retire Hermes, Signal, and bb
 
+The cleanup PR removes the temporary scopes and receipt manifests after the
+verification below. The root `flux-system` scope prunes the Kustomizations;
+their `WaitForTermination` deletion policies collect their remaining inventory.
+Verify actual resources and storage afterward as well. The commands below for
+the retirement scopes apply before the cleanup PR is merged.
+
 This is a two-stage retirement. The first PR moves their existing manifests
 into three pruning Flux Kustomizations, without removing the running Helm
 releases. Signal was already removed from the automation build; its HelmRelease
@@ -48,6 +54,5 @@ receipt ConfigMap so it has a non-empty desired inventory. Check that the
 previously captured objects, Helm releases and workloads are actually gone.
 A suspended Signal HelmRelease still needs its Helm finalizer to finish the
 uninstall. Inspect PVCs, PVs and Longhorn volumes separately; Helm and storage
-reclaim policies can retain data. Once confirmed, the receipt scopes can be
-removed in a later cleanup. The shared devbox image and Paseo remain; bb's
+reclaim policies can retain data. Once confirmed, merge the cleanup PR to remove the receipt scopes. The shared devbox image and Paseo remain; bb's
 package in that image is not a deployed bb service.
