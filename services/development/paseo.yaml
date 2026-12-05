@@ -53,13 +53,13 @@ spec:
 
   values:
     defaultPodOptions:
-      # No cluster API access by default; give it a kubeconfig in $HOME if wanted.
-      automountServiceAccountToken: false
+      # Mount the API token for the cluster-reader role in agent-cluster-reader.yaml.
+      automountServiceAccountToken: true
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
 
-    # An identity for GitHub exchanges only; no Kubernetes RBAC grants.
+    # Used for cluster diagnostics and the separate Octo STS token exchange.
     serviceAccount:
       paseo:
         forceRename: paseo

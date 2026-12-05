@@ -1,0 +1,173 @@
+# Shared diagnostic access; excludes core Secrets and nodes/proxy.
+# Pod logs and custom resources may still contain sensitive information.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-cluster-reader
+rules:
+- nonResourceURLs:
+  - /healthz
+  - /healthz/*
+  - /livez
+  - /livez/*
+  - /readyz
+  - /readyz/*
+  - /version
+  - /version/*
+  - /openapi/*
+  - /api
+  - /api/*
+  - /apis
+  - /apis/*
+  - /metrics
+  verbs:
+  - get
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - pods/log
+  - pods/status
+  - nodes
+  - namespaces
+  - namespaces/status
+  - services
+  - services/status
+  - endpoints
+  - configmaps
+  - events
+  - persistentvolumes
+  - persistentvolumeclaims
+  - replicationcontrollers
+  - limitranges
+  - resourcequotas
+  - serviceaccounts
+  - componentstatuses
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apps
+  - batch
+  - autoscaling
+  - extensions
+  - policy
+  - scheduling.k8s.io
+  - coordination.k8s.io
+  - storage.k8s.io
+  - snapshot.storage.k8s.io
+  - networking.k8s.io
+  - apiextensions.k8s.io
+  - admissionregistration.k8s.io
+  - authentication.k8s.io
+  - authorization.k8s.io
+  - events.k8s.io
+  - discovery.k8s.io
+  - flowcontrol.apiserver.k8s.io
+  - resource.k8s.io
+  - node.k8s.io
+  - metrics.k8s.io
+  - rbac.authorization.k8s.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - kustomize.toolkit.fluxcd.io
+  - helm.toolkit.fluxcd.io
+  - source.toolkit.fluxcd.io
+  - notification.toolkit.fluxcd.io
+  - image.toolkit.fluxcd.io
+  - controllers.toolkit.fluxcd.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - gateway.networking.k8s.io
+  - gateway.envoyproxy.io
+  - traefik.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - cert-manager.io
+  - acme.cert-manager.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - postgresql.cnpg.io
+  - kafka.strimzi.io
+  - core.strimzi.io
+  - longhorn.io
+  - dragonflydb.io
+  - metacontroller.k8s.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - velero.io
+  - autopilot.k0sproject.io
+  - k0s.k0sproject.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - external-secrets.io
+  - generators.external-secrets.io
+  - kyverno.io
+  - policies.kyverno.io
+  - reports.kyverno.io
+  - wgpolicyk8s.io
+  - monitoring.coreos.com
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - pkg.crossplane.io
+  - apiextensions.crossplane.io
+  - kubernetes.crossplane.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agent-cluster-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-cluster-reader
+subjects:
+- kind: ServiceAccount
+  name: paseo
+  namespace: development
+- kind: ServiceAccount
+  name: openclaw
+  namespace: automation
