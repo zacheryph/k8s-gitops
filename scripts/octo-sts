@@ -54,11 +54,20 @@ YAML
 
 _add_to_kustomization() {
   grep -qxF -e "$ENTRY" "$KUSTOMIZATION" && return
-  sed -i "\#^- octo-sts.yaml\$#a $ENTRY" "$KUSTOMIZATION"
-  grep -qxF -e "$ENTRY" "$KUSTOMIZATION" || {
+  local updated
+  updated=$(mktemp "$KUSTOMIZATION.XXXXXX")
+  # POSIX awk works on macOS and Linux; sed -i and append syntax differ.
+  cp -p "$KUSTOMIZATION" "$updated"
+  if ! awk -v entry="$ENTRY" '
+    { print }
+    $0 == "- octo-sts.yaml" { print entry; inserted = 1 }
+    END { if (!inserted) exit 1 }
+  ' "$KUSTOMIZATION" >"$updated"; then
+    rm -f "$updated"
     echo "ERROR: could not add '$ENTRY' to $KUSTOMIZATION; add it by hand" >&2
-    exit 1
-  }
+    return 1
+  fi
+  mv "$updated" "$KUSTOMIZATION"
   echo "==> Added the Secret to platform/security/kustomization.yaml"
 }
 
