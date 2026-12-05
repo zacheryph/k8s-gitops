@@ -1,4 +1,4 @@
-# Paseo runs alongside bb in its own devbox pod with an independent home.
+# Paseo runs in its own devbox pod with an independent home.
 # Browser access: https://paseo.${CLUSTER_DOMAIN}, protected by Envoy OIDC
 # and Paseo's daemon password. No public DNS annotation or Tailscale Ingress.
 ---

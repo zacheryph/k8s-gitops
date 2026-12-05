@@ -39,3 +39,15 @@ retained PVs, backups, external OIDC/Tailscale/GitHub credentials, and SOPS
 variables may require separate cleanup. Do not delete shared namespaces,
 repositories, backups, or other applications. Verify actual resources and Helm
 uninstalls after reconciliation; a Ready scope alone is not proof of cleanup.
+
+## Removal stage
+
+After the adoption checks above pass, merge this removal stage and reconcile
+`retire-agents`, `retire-bb`, and `retire-agent-access`. Each scope keeps a
+receipt ConfigMap so it has a non-empty desired inventory. Check that the
+previously captured objects, Helm releases and workloads are actually gone.
+A suspended Signal HelmRelease still needs its Helm finalizer to finish the
+uninstall. Inspect PVCs, PVs and Longhorn volumes separately; Helm and storage
+reclaim policies can retain data. Once confirmed, the receipt scopes can be
+removed in a later cleanup. The shared devbox image and Paseo remain; bb's
+package in that image is not a deployed bb service.
