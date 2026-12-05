@@ -24,6 +24,7 @@ class OctoSTS(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.requests = []
         self.status = 200
+        self.response = None
         test = self
 
         class Broker(http.server.BaseHTTPRequestHandler):
@@ -33,7 +34,8 @@ class OctoSTS(unittest.TestCase):
                 self.send_response(test.status)
                 self.end_headers()
                 self.wfile.write(json.dumps(
-                    {"token": "ghs_" + query["scope"][0]} if test.status == 200
+                    (test.response if test.response is not None else
+                     {"token": "ghs_" + query["scope"][0]}) if test.status == 200
                     else {"message": "test rejection"}
                 ).encode())
 
@@ -103,6 +105,46 @@ class OctoSTS(unittest.TestCase):
         env = self.env | {"OCTO_STS_IDENTITY": "other"}
         self.run_cmd(self.client, "token", "acme", env=env)
         self.assertEqual(len(self.requests), 2)
+
+    def test_opaque_bearer_tokens_round_trip_through_cache_git_and_gh(self):
+        self.run_cmd(self.client, "refresh")
+        for index, token in enumerate(["ghs_fixture", "ghs_ab-cD.ef_GH.ij-kl",
+                                       "opaque.~+/-_0123456789=="]):
+            with self.subTest(token=token):
+                owner = f"owner{index}"
+                self.response = {"token": token}
+                result = self.run_cmd(self.client, "token", owner)
+                self.assertEqual(result.stdout, token + "\n")
+                self.assertEqual(result.stderr, "")
+                # The next calls must reuse the identical cached credential.
+                result = self.run_cmd(self.client, "get", input=self.request(owner))
+                self.assertIn(f"password={token}\n", result.stdout)
+                self.assertEqual(self.run_cmd(self.gh, "pr", "list", "-R",
+                                              f"{owner}/repo").stdout, token + "\n")
+        self.assertEqual(len(self.requests), 3)
+
+    def test_invalid_success_response_fails_closed_without_leaking_token(self):
+        invalid = [{}, {"token": None}, {"token": 123}, {"token": []},
+                   {"token": ""}, {"token": "sensitive fixture"},
+                   {"token": "sensitive\npassword=injected"},
+                   {"token": "sensitive\n"}, {"token": "sensitive\rheader"}, {"token": "sensitive\u0000"},
+                   "sensitive-response", ["sensitive-response"]]
+        self.run_cmd(self.client, "refresh")
+        for response in invalid:
+            with self.subTest(response=response):
+                self.response = response
+                result = self.run_cmd(self.client, "token", "acme", ok=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("missing or invalid token", result.stderr)
+                self.assertNotIn("sensitive", result.stderr)
+                result = self.run_cmd(self.client, "get", input=self.request())
+                self.assertEqual(result.stdout, "quit=true\n")
+                self.assertNotIn("sensitive", result.stderr)
+                result = self.run_cmd(self.gh, "pr", "list", "-R", "acme/repo", ok=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("sensitive", result.stderr)
 
     def test_missing_policy_falls_through_but_errors_stop_git(self):
         self.status = 404
