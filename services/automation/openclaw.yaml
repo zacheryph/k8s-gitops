@@ -48,13 +48,15 @@ spec:
   envFrom:
     - secretRef:
         name: openclaw-api-keys
-  # Root cause: the pod's fsGroup (1000) makes kubelet apply group-write
-  # (g+rwX, setgid) to the openclaw-data PVC on every mount, so the state root
-  # and its tmp/.cache/.local/.config dirs become group-writable. OpenClaw
-  # 2026.12.2 refuses group/other-writable temp and state dirs (exit 78), which
-  # is why the pod crash-loops after the image bump. This init container strips
-  # go-w from those dirs before the app starts. It is best-effort: a failed
-  # chmod only logs a warning, so the pod is never worse off than without it.
+  # Root cause: the openclaw-data PVC root is owned by root, and the pod's
+  # fsGroup (1000) only changes its group and sets the group-write bit. As uid
+  # 1000 the init container cannot chmod the root (EPERM), so the state root
+  # stays group-writable. OpenClaw 2026.12.2 refuses group/other-writable state
+  # dirs: it exits 78 for temp/state dirs and drops its log file ("log directory
+  # unavailable"). This init container therefore runs as root, only to chown the
+  # state dirs to 1000:1000 and strip go-w from them before the app starts. It
+  # is limited to CHOWN and FOWNER, is not recursive, and is best-effort: a
+  # failed step only logs a WARN, so the pod is never worse off than without it.
   # Remove once the upstream image accepts fsGroup-writable state dirs.
   initContainers:
     - name: fix-state-perms
@@ -64,8 +66,10 @@ spec:
         - -c
         - |
           # Only the dirs openclaw checks; skip any that do not exist yet.
+          # Not recursive: files inside are left as they are.
           for d in /state /state/tmp /state/.cache /state/.local /state/.config; do
             [ -d "$d" ] || continue
+            chown 1000:1000 "$d" || echo "WARN: could not chown 1000:1000 $d" >&2
             chmod go-w "$d" || echo "WARN: could not chmod go-w $d" >&2
           done
           exit 0
@@ -73,11 +77,20 @@ spec:
         - name: data
           mountPath: /state
       securityContext:
+        # Container-level settings override the pod's runAsNonRoot: this step
+        # must run as root to chown the root-owned PVC root to uid 1000.
+        runAsNonRoot: false
+        runAsUser: 0
         allowPrivilegeEscalation: false
         capabilities:
           drop:
             - ALL
+          add:
+            - CHOWN
+            - FOWNER
         readOnlyRootFilesystem: true
+        seccompProfile:
+          type: RuntimeDefault
   config:
     # merge = operator config deep-merges with the PVC config on restart, so the
     # instance's self-edits survive pod restarts. forcePaths re-imposes the
