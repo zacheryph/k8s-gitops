@@ -59,8 +59,15 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
 
+    # An identity for GitHub exchanges only; no Kubernetes RBAC grants.
+    serviceAccount:
+      paseo:
+        forceRename: paseo
+
     controllers:
       paseo:
+        serviceAccount:
+          identifier: paseo
         # One RWO volume: the old pod must let go before the new one mounts it.
         strategy: Recreate
         containers:
@@ -79,6 +86,9 @@ spec:
             # The entrypoint starts as root to reinstall the apt packages listed
             # in ~/.config/devbox/apt-packages, then drops to uid 1000 (dev).
             env:
+              OCTO_STS_IDENTITY: paseo
+              OCTO_STS_URL: http://octo-sts.security.svc
+              OCTO_STS_TOKEN_FILE: /var/run/secrets/octo-sts/token
               PASEO_HOME: /home/dev/.paseo
               PASEO_LISTEN: "0.0.0.0:6767"
               PASEO_WEB_UI_ENABLED: "true"
@@ -160,6 +170,20 @@ spec:
         existingClaim: paseo-home
         globalMounts:
           - path: /home/dev
+      # Kubelet rotates this JWT; its audience is not accepted by the API server.
+      octo-sts:
+        type: custom
+        volumeSpec:
+          projected:
+            defaultMode: 288 # 0440: root and fsGroup 1000 (dev)
+            sources:
+              - serviceAccountToken:
+                  audience: octo-sts.security.svc
+                  expirationSeconds: 3600
+                  path: token
+        globalMounts:
+          - path: /var/run/secrets/octo-sts
+            readOnly: true
       # Headless browsers (Playwright) need more than the default 64Mi.
       shm:
         type: emptyDir

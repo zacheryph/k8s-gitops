@@ -138,8 +138,8 @@ spec:
             readOnly: true
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
-# No exchange callers yet. Each workload integration adds its own ingress
-# rule; monitoring may scrape metrics.
+# Paseo may exchange tokens; monitoring may scrape metrics. Both namespace
+# and pod selectors must match for workload access.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -151,6 +151,16 @@ spec:
   policyTypes:
     - Ingress
   ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: development
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: paseo
+      ports:
+        - protocol: TCP
+          port: 8080
     - from:
         - namespaceSelector:
             matchLabels:
