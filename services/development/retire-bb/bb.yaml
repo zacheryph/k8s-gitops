@@ -62,7 +62,7 @@ spec:
             image:
               repository: ghcr.io/zacheryph/devbox
               # Bumped by the devbox workflow's PR after each image build.
-              tag: sha-4c3e8979f1c2db523a6e68f6732c4fa7617c1043@sha256:e185258b61e2d01dbf4ed8c4d7557d8f28106ec7c24f619ad482bfc26cdde630
+              tag: sha-deb17c27887639c692a1f620f3933e77f67e1484@sha256:61845c8ddb1e58bce75aa9c6358f12953713c39f0f332f5a68bea3b4f875c9ce
             # The entrypoint starts as root to reinstall the apt packages listed
             # in ~/.config/devbox/apt-packages, then drops to uid 1000 (dev).
             env:
