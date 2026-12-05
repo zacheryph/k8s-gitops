@@ -105,7 +105,7 @@ It stores them across two files (both SOPS-encrypted):
 | File | Value | Why separate |
 |---|---|---|
 | `config/secrets.yaml` | `GITHUB_ROUTINE_APP_ID` | Single-line, safe for `sops --set` |
-| `config/routine-github-app-key.secret.yaml` | PEM private key | Multi-line block scalar — `sops --set` can't handle newlines in JSON values |
+| `core/hermes-viewer/routine-github-app-key.secret.yaml` | PEM private key | Multi-line block scalar — `sops --set` can't handle newlines in JSON values |
 
 The PEM key lands in a dedicated Kubernetes Secret (`routine-github-app-key`)
 and is mounted at `/etc/routine-github-app/key.pem` with mode `0o600`.
@@ -113,7 +113,7 @@ and is mounted at `/etc/routine-github-app/key.pem` with mode `0o600`.
 After setup, commit and push:
 
 ```bash
-git add config/secrets.yaml config/routine-github-app-key.secret.yaml
+git add config/secrets.yaml core/hermes-viewer/routine-github-app-key.secret.yaml
 git commit -m "chore(secrets): add Routine GitHub App credentials"
 git push
 ```

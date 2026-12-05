@@ -7,6 +7,7 @@ kind: Kustomization
 # ClusterRole are cluster-scoped and unaffected by this directive.
 namespace: automation
 resources:
+  - routine-github-app-key.secret.yaml
   - serviceaccount.yaml
   - binding.yaml
   - operators-rbac.yaml

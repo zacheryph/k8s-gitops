@@ -5,7 +5,7 @@
 #   1. config/secrets.yaml (SOPS-encrypted, via sops --set)
 #      → GITHUB_ROUTINE_APP_ID (single-line, public — sops --set handles this fine)
 #
-#   2. config/routine-github-app-key.secret.yaml (SOPS-encrypted standalone Secret)
+#   2. core/hermes-viewer/routine-github-app-key.secret.yaml (SOPS-encrypted standalone Secret)
 #      → The PEM private key, stored as a YAML block scalar so multi-line
 #        newlines are preserved. sops --set cannot handle multi-line values
 #        (it requires valid JSON), so this file is created as plain YAML then
@@ -23,7 +23,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SECRETS="$REPO_ROOT/config/secrets.yaml"
-PEM_SECRET="$REPO_ROOT/config/routine-github-app-key.secret.yaml"
+PEM_SECRET="$REPO_ROOT/core/hermes-viewer/routine-github-app-key.secret.yaml"
 
 _ensure_encrypted() {
   if ! grep -q 'sops:' "$SECRETS" 2>/dev/null; then
@@ -90,13 +90,13 @@ cmd_setup() {
   echo ""
   echo "Files created/updated:"
   echo "  config/secrets.yaml                             — GITHUB_ROUTINE_APP_ID"
-  echo "  config/routine-github-app-key.secret.yaml       — private key PEM"
+  echo "  core/hermes-viewer/routine-github-app-key.secret.yaml       — private key PEM"
   echo ""
   echo "Installation IDs are discovered dynamically via the GitHub API"
   echo "(GET /repos/{owner}/{repo}/installation) — no need to store them."
   echo ""
   echo "Next steps:"
-  echo "  1. git add config/secrets.yaml config/routine-github-app-key.secret.yaml"
+  echo "  1. git add config/secrets.yaml core/hermes-viewer/routine-github-app-key.secret.yaml"
   echo "  2. git commit -m 'chore(secrets): add Routine GitHub App credentials'"
   echo "  3. git push"
   echo "  4. Flux will reconcile — Hermes picks up the new secret on restart"
@@ -137,7 +137,7 @@ cmd_update_key() {
   echo "==> Private key updated."
   echo ""
   echo "Next steps:"
-  echo "  1. git add config/routine-github-app-key.secret.yaml"
+  echo "  1. git add core/hermes-viewer/routine-github-app-key.secret.yaml"
   echo "  2. git commit -m 'chore(secrets): rotate Routine GitHub App private key'"
   echo "  3. git push"
 }
@@ -152,12 +152,12 @@ cmd_remove() {
   # Remove PEM secret file
   if [[ -f "$PEM_SECRET" ]]; then
     rm "$PEM_SECRET"
-    echo "==> Removed config/routine-github-app-key.secret.yaml"
+    echo "==> Removed core/hermes-viewer/routine-github-app-key.secret.yaml"
   fi
 
   echo ""
   echo "Next steps:"
-  echo "  1. git add config/secrets.yaml config/routine-github-app-key.secret.yaml"
+  echo "  1. git add config/secrets.yaml core/hermes-viewer/routine-github-app-key.secret.yaml"
   echo "  2. git commit -m 'chore(secrets): remove Routine GitHub App credentials'"
   echo "  3. git push"
 }
