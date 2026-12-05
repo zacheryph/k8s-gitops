@@ -48,6 +48,36 @@ spec:
   envFrom:
     - secretRef:
         name: openclaw-api-keys
+  # Root cause: the pod's fsGroup (1000) makes kubelet apply group-write
+  # (g+rwX, setgid) to the openclaw-data PVC on every mount, so the state root
+  # and its tmp/.cache/.local/.config dirs become group-writable. OpenClaw
+  # 2026.12.2 refuses group/other-writable temp and state dirs (exit 78), which
+  # is why the pod crash-loops after the image bump. This init container strips
+  # go-w from those dirs before the app starts. It is best-effort: a failed
+  # chmod only logs a warning, so the pod is never worse off than without it.
+  # Remove once the upstream image accepts fsGroup-writable state dirs.
+  initContainers:
+    - name: fix-state-perms
+      image: docker.io/library/nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+      command:
+        - sh
+        - -c
+        - |
+          # Only the dirs openclaw checks; skip any that do not exist yet.
+          for d in /state /state/tmp /state/.cache /state/.local /state/.config; do
+            [ -d "$d" ] || continue
+            chmod go-w "$d" || echo "WARN: could not chmod go-w $d" >&2
+          done
+          exit 0
+      volumeMounts:
+        - name: data
+          mountPath: /state
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
   config:
     # merge = operator config deep-merges with the PVC config on restart, so the
     # instance's self-edits survive pod restarts. forcePaths re-imposes the
