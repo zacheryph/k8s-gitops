@@ -49,6 +49,10 @@ Manifests reference variables as literal `${CLUSTER_DOMAIN}`, `${LOAD_BALANCER_*
 
 ## Operations
 
+To move an app to a smaller Longhorn PVC while updating its GitOps declaration,
+use [`scripts/downsize-volume`](scripts/downsize-volume) and follow the
+[volume downsizing runbook](docs/volume-downsize.md).
+
 ```sh
 # Validate a kustomize layer renders
 kubectl kustomize core/
