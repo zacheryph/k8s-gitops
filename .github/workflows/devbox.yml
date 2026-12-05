@@ -133,10 +133,10 @@ jobs:
           git checkout -b "${BRANCH}"
           sed -i \
             "s|tag: sha-.*@sha256:.*|tag: sha-${SHA}@${DIGEST}|" \
-            services/development/bb.yaml services/development/paseo.yaml
+            services/development/retire-bb/bb.yaml services/development/paseo.yaml
           # First rollout: enable Paseo only with a smoke-tested image containing it.
           sed -i 's/^  suspend: true # devbox-bootstrap$/  suspend: false/' services/development/paseo.yaml
-          git add services/development/bb.yaml services/development/paseo.yaml
+          git add services/development/retire-bb/bb.yaml services/development/paseo.yaml
           git commit -m "chore(deps): update devbox to sha-${SHORT_SHA}"
           git push origin "${BRANCH}"
           gh pr create \

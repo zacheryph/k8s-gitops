@@ -5,6 +5,7 @@ kind: HelmRelease
 metadata:
   name: signal-cli-rest-api
 spec:
+  suspend: true
   interval: 1h
   chartRef:
     kind: OCIRepository

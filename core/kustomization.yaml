@@ -4,7 +4,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - ../config/secrets.yaml
-- ../config/routine-github-app-key.secret.yaml
 - autopilot.yaml
 - operators
 - repositories
@@ -12,7 +11,6 @@ resources:
 - external-secrets.yaml
 - external-snapshotter.yaml
 - hardware.yaml
-- hermes-viewer
 - k8tz.yaml
 - longhorn.yaml
 - metallb.yaml
