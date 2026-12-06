@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/namespace.json
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tofu-system
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+#
+# S3 credentials for Terraform state kept in garage. Consumed by a Terraform
+# object's spec.backendConfigsFrom (see docs/tofu-controller.md); tofu-controller
+# itself does not need this Secret — without it, state falls back to the
+# default Kubernetes backend (a Secret in the Terraform object's namespace).
+#
+# Nothing secret is committed here. The values are substituted by Flux
+# postBuild from the SOPS-encrypted cluster-secrets Secret. The `:=` default
+# keeps the core layer reconcilable before the keys exist: the Secret is
+# created with empty values until they are set.
+#
+# To fill in (once, see docs/tofu-controller.md):
+#   scripts/garage-creds add tofu                 # generates the key pair
+#   scripts/cluster-secrets set TOFU_STATE_S3_ACCESS_KEY
+#   scripts/cluster-secrets set TOFU_STATE_S3_SECRET_KEY
+#
+# Key names are the OpenTofu s3 backend's `access_key` / `secret_key`.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tofu-state-s3-credentials
+  namespace: tofu-system
+type: Opaque
+stringData:
+  access_key: ${TOFU_STATE_S3_ACCESS_KEY:=}
+  secret_key: ${TOFU_STATE_S3_SECRET_KEY:=}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/helmrepository_v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: tofu-controller
+  namespace: tofu-system
+spec:
+  interval: 12h
+  url: https://flux-iac.github.io/tofu-controller
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+#
+# flux-iac/tofu-controller: reconciles Terraform CRs by running tofu in a
+# per-object runner pod (controller/runner architecture). Runner pods execute
+# arbitrary Terraform, so their RBAC is scoped to namespaces listed in
+# runner.serviceAccount.allowedNamespaces plus this release namespace only.
+# The chart default (flux-system) is deliberately not used: it would give
+# runner pods read/write access to the sops-gpg and cluster-secrets Secrets.
+#
+# Controller and runner images come from the chart's appVersion, so a chart
+# bump (Renovate) carries both images with it. See docs/tofu-controller.md.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tofu-controller
+  namespace: tofu-system
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: tofu-controller
+      version: 0.17.0
+      sourceRef:
+        kind: HelmRepository
+        name: tofu-controller
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    # The Terraform CRD ships in the chart's crds/ directory.
+    crds: CreateReplace
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    # Terraform objects are reconciled in any namespace, but their sourceRef
+    # (GitRepository/OCIRepository/...) must live in the same namespace:
+    # cross-namespace references stay disabled (chart default).
+    watchAllNamespaces: true
+    # Each concurrent reconciliation runs one runner pod; a handful is
+    # plenty on this cluster.
+    concurrency: 4
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+    # Not EKS; the AWS primitive-modules package is not needed.
+    awsPackage:
+      install: false
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        endpoint:
+          interval: 1m
+          scrapeTimeout: 10s
+    runner:
+      serviceAccount:
+        # Empty: runner pods may only run in tofu-system (the release namespace
+        # is always allowed). Add a namespace here before creating Terraform
+        # objects in it — the chart creates the tf-runner ServiceAccount and a
+        # RoleBinding there, granting Secrets/ConfigMaps/Leases in that
+        # namespace only.
+        allowedNamespaces: []
+        namespacedRoleBindings: true

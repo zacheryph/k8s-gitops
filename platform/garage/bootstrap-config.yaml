@@ -4,6 +4,7 @@
 # Add a bucket:  {"name": "mybucket"}
 # Add key access: {"name": "mybucket", "keys": ["myapp"]}
 # Key names must match a credential added via: scripts/garage-creds add myapp
+# The tofu key is imported once added; see docs/tofu-controller.md.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,6 +22,7 @@ data:
         {"name": "private"},
         {"name": "forgejo", "keys": ["forgejo"]},
         {"name": "loki",    "keys": ["loki"]},
+        {"name": "tfstate",  "keys": ["tofu"]},
         {"name": "backups"}
       ]
     }
