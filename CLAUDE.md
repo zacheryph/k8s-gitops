@@ -41,7 +41,7 @@ k0sctl apply --config config/cluster.yaml
 
 `bootstrap/flux-system/gotk-sync.yaml` points Flux at `./bootstrap`, which holds one Flux `Kustomization` per layer with explicit ordering via `dependsOn`:
 
-1. **`core/`** — cluster infrastructure: cert-manager, Longhorn (storage), MetalLB, k8tz, reloader, external-snapshotter, plus `core/operators/` (CloudNativePG, Dragonfly, Grafana operator, Strimzi) and `core/repositories/` (the shared `app-template` OCIRepository in `flux-system`).
+1. **`core/`** — cluster infrastructure: cert-manager, Longhorn (storage), MetalLB, k8tz, reloader, external-snapshotter, tofu-controller (`tofu-system`, see `docs/tofu-controller.md`; its runner pods run Terraform, so their RBAC is namespace-scoped there), plus `core/operators/` (CloudNativePG, Dragonfly, Grafana operator, Strimzi) and `core/repositories/` (the shared `app-template` OCIRepository in `flux-system`).
 2. **`platform/`** (dependsOn core) — shared services: `database/` (CNPG PostgreSQL 18, Strimzi Kafka + topics), `garage/`, `minio.yaml`, `gateway/` (Envoy Gateway + Gateway API), `monitoring/` (Grafana, Prometheus stack, Loki, Promtail), `security/` (pocket-id, OIDC SecurityPolicy controller — a Metacontroller DecoratorController whose webhook source lives in `controllers/oidc-policy/`).
 3. **`services/<group>/`** (each dependsOn platform; one Flux Kustomization per group in `bootstrap/`) — workloads: `automation/` (frigate, home-assistant, zwave-js), `development/` (forgejo, paseo), `general/` (vaultwarden, unifi, actual), `immich/`, `media/` (plex, sonarr, radarr, sabnzbd).
 

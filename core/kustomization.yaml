@@ -17,3 +17,4 @@ resources:
 - openclaw.yaml
 - reloader.yaml
 - tailscale.yaml
+- tofu-controller.yaml
