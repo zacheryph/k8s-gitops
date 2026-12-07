@@ -45,7 +45,7 @@ spec:
   image:
     repository: ghcr.io/openclaw/openclaw
     # Pinned back to 2026.12.1: 2026.12.2/2026.12.3 stall on startup (agent DB preparation) and fail probes on the cluster. Revert to a newer pin only after the upgrade is tested.
-    tag: "2026.12.1@sha256:0085050fc72d6c4388e1369d189e849a2bce66390134cdd7ddf5568ddda27541"
+    tag: "2026.12.4@sha256:390647b005178da03112c382fcfc93a8fac82b3f08603ba13de32b717bdb4cf9"
   envFrom:
     - secretRef:
         name: openclaw-api-keys
