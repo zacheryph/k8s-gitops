@@ -26,7 +26,7 @@ RUN apt-get update \
 # renovate: datasource=node-version depName=node versioning=node
 ARG NODE_VERSION=26.14.0
 # renovate: datasource=npm depName=corepack
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${a}.tar.xz" \
     | tar -xJ -C /usr/local --strip-components=1 --exclude=CHANGELOG.md --exclude=LICENSE --exclude=README.md \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.12.3
+ARG MISE_VERSION=2026.12.5
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -80,7 +80,7 @@ RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_$
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=1.37.3
 # renovate: datasource=github-releases depName=helm/helm
-ARG HELM_VERSION=4.3.2
+ARG HELM_VERSION=4.3.3
 # renovate: datasource=github-releases depName=fluxcd/flux2
 ARG FLUX_VERSION=2.10.1
 # renovate: datasource=github-releases depName=getsops/sops
@@ -103,7 +103,7 @@ RUN arch="${TARGETARCH:-amd64}" \
 # renovate: datasource=npm depName=bb-app
 ARG BB_VERSION=0.51.0
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.19.1
+ARG PASEO_VERSION=0.20.1
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.8.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
