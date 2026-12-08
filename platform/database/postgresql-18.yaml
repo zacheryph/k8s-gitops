@@ -19,3 +19,155 @@ spec:
   storage:
     storageClass: longhorn
     size: 10Gi
+  # Postgres is backed up logically-consistent by Barman (below), not by
+  # Longhorn block backups: opt these PVCs out of Longhorn's default group.
+  inheritedMetadata:
+    labels:
+      recurring-job.longhorn.io/source: enabled
+      recurring-job-group.longhorn.io/no-backup: enabled
+  # Continuous WAL archiving to B2 via the Barman Cloud plugin
+  # (core/operators/plugin-barman-cloud.yaml) -> point-in-time recovery.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: b2
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: cnpg-b2-credentials
+stringData:
+  # B2 application key restricted to ${BACKUP_B2_BUCKET}, prefix cnpg/.
+  ACCESS_KEY_ID: ${CNPG_B2_KEY_ID}
+  ACCESS_SECRET_KEY: ${CNPG_B2_APPLICATION_KEY}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/barmancloud.cnpg.io/objectstore_v1.json
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: b2
+spec:
+  # Recovery window: base backups + WAL needed to restore to any point in
+  # the last 30 days are kept; older ones are deleted by the plugin.
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://${BACKUP_B2_BUCKET}/cnpg
+    endpointURL: https://${BACKUP_B2_ENDPOINT}
+    s3Credentials:
+      accessKeyId:
+        name: cnpg-b2-credentials
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: cnpg-b2-credentials
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    # boto3 >= 1.36 sends flexible-checksum headers that S3-compatible stores
+    # such as B2 may reject; only send checksums when an API requires them.
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/postgresql.cnpg.io/scheduledbackup_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgresql-18-daily
+spec:
+  # Six-field cron (seconds first): daily at 02:00.
+  schedule: "0 0 2 * * *"
+  # Take the first base backup as soon as this is applied.
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: postgresql-18
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+---
+# Scrape Postgres metrics: WAL archiver status and the Barman plugin's
+# backup timestamps drive the alerts below.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/podmonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: postgresql-18
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: postgresql-18
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
+---
+# Backup alerts. The previous setup failed silently for weeks: every path
+# has a freshness alert, not just an error alert. See docs/backups-postgres.md.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: postgresql-18-backups
+spec:
+  groups:
+    - name: postgres-backups
+      rules:
+        # Also fires when there has never been a backup (timestamp 0).
+        - alert: PostgresBaseBackupStale
+          expr: |
+            time() - max by (namespace) (
+              barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database"}
+            ) > 36 * 3600
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "postgresql-18 has no base backup in B2 newer than 36h"
+        - alert: PostgresBackupMetricsMissing
+          expr: |
+            absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database"})
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "No Barman backup metrics from postgresql-18"
+            description: >-
+              The plugin isn't loaded or the instances aren't being scraped, so
+              backup freshness can't be checked.
+        - alert: PostgresBaseBackupFailed
+          expr: |
+            max by (namespace) (barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="database"})
+            > max by (namespace) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The latest postgresql-18 base backup failed"
+        - alert: PostgresWALArchivingFailing
+          expr: increase(cnpg_pg_stat_archiver_failed_count{namespace="database"}[30m]) > 0
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WAL archiving to B2 is failing on {{ $labels.pod }}"
+            description: >-
+              Point-in-time recovery is degrading and pg_wal will grow until
+              the volume fills. Check the plugin-barman-cloud sidecar logs.
+        - alert: PostgresWALArchivingStale
+          # CNPG sets archive_timeout=5min, so the primary archives at least
+          # every 5 minutes even when idle. Replicas don't archive: primary only.
+          expr: |
+            cnpg_pg_stat_archiver_seconds_since_last_archival{namespace="database"} > 1800
+            and on (namespace, pod) cnpg_pg_replication_in_recovery == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No WAL archived from {{ $labels.pod }} in 30m"

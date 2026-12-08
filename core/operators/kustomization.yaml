@@ -10,4 +10,5 @@ resources:
 - grafana.yaml
 - metacontroller.yaml
 - namespace.yaml
+- plugin-barman-cloud.yaml
 - strimzi.yaml
