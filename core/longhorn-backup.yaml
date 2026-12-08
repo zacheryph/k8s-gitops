@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+#
+# Longhorn-native volume backups to Backblaze B2. See docs/backups.md.
+#
+# Every Longhorn volume is in the `default` recurring-job group unless its
+# PVC opts out (recurring-job.longhorn.io/source + the `no-backup` group
+# label), so new apps are backed up without any extra config. NFS volumes
+# are not Longhorn volumes and are never touched.
+#
+# Configured with Longhorn CRs, not Helm `defaultSettings` /
+# `defaultBackupStore`, so it applies while the Longhorn HelmRelease is
+# suspended and is not overwritten by a Helm upgrade.
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: longhorn-b2-credentials
+  namespace: longhorn-system
+stringData:
+  # B2 application key restricted to ${BACKUP_B2_BUCKET}, prefix longhorn/.
+  AWS_ACCESS_KEY_ID: ${LONGHORN_B2_KEY_ID}
+  AWS_SECRET_ACCESS_KEY: ${LONGHORN_B2_APPLICATION_KEY}
+  AWS_ENDPOINTS: https://${BACKUP_B2_ENDPOINT}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/backuptarget_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: BackupTarget
+metadata:
+  name: default
+  namespace: longhorn-system
+spec:
+  backupTargetURL: s3://${BACKUP_B2_BUCKET}@${BACKUP_B2_REGION}/longhorn
+  credentialSecret: longhorn-b2-credentials
+  pollInterval: 5m0s
+---
+# Back up volumes whose workload is scaled to zero (Longhorn attaches them
+# just for the backup). Without this, a stopped app is silently skipped.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/setting_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: Setting
+metadata:
+  name: allow-recurring-job-while-volume-detached
+  namespace: longhorn-system
+value: "true"
+---
+# Freeze the filesystem for the instant the snapshot is taken, so backups
+# are filesystem-consistent rather than crash-consistent (SQLite apps:
+# *arr, sabnzbd, home-assistant, pocket-id, ...).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/setting_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: Setting
+metadata:
+  name: freeze-filesystem-for-snapshot
+  namespace: longhorn-system
+value: '{"v1":"true"}'
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/recurringjob_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: backup-daily
+  namespace: longhorn-system
+spec:
+  name: backup-daily
+  task: backup
+  cron: "0 3 * * *"
+  retain: 14
+  concurrency: 2
+  groups: [default]
+  labels:
+    backup-tier: daily
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/recurringjob_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: backup-weekly
+  namespace: longhorn-system
+spec:
+  name: backup-weekly
+  task: backup
+  cron: "0 4 * * 0"
+  retain: 8
+  concurrency: 2
+  groups: [default]
+  labels:
+    backup-tier: weekly
+---
+# Opt-out group for regenerable data (Prometheus TSDB, Loki, dev Kafka) and
+# data with its own backup path (Postgres -> CNPG/Barman). A volume only
+# leaves the `default` group when it belongs to some other group that has a
+# job, so this group gets a harmless trim job.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/longhorn.io/recurringjob_v1beta2.json
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: no-backup-trim
+  namespace: longhorn-system
+spec:
+  name: no-backup-trim
+  task: filesystem-trim
+  cron: "0 5 * * 0"
+  retain: 0
+  concurrency: 1
+  groups: [no-backup]

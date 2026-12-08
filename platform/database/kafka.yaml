@@ -15,6 +15,13 @@ spec:
     type: persistent-claim
     class: longhorn
     size: 16Gi
+  template:
+    # Development Kafka data is disposable: opt out of Longhorn backups.
+    persistentVolumeClaim:
+      metadata:
+        labels:
+          recurring-job.longhorn.io/source: enabled
+          recurring-job-group.longhorn.io/no-backup: enabled
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kafka.strimzi.io/kafka_v1beta2.json
 apiVersion: kafka.strimzi.io/v1

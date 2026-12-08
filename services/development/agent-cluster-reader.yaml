@@ -122,7 +122,7 @@ rules:
   - list
   - watch
 - apiGroups:
-  - velero.io
+  - barmancloud.cnpg.io
   - autopilot.k0sproject.io
   - k0s.k0sproject.io
   resources:

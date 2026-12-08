@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# Backup alerts. The previous setup failed silently for weeks; every
+# backup path here has a freshness alert, not just an error alert.
+# Freshness metrics come from kube-state-metrics custom resource state
+# (prometheus-stack.yaml); WAL metrics from the postgresql-18 PodMonitor.
+# See docs/backups.md.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backups
+spec:
+  groups:
+    - name: longhorn-backups
+      rules:
+        # Covers "never backed up" too: a volume with no lastBackupAt has an
+        # info series but no timestamp series.
+        - alert: LonghornVolumeBackupStale
+          expr: |
+            kube_customresource_longhorn_volume_info{no_backup=""}
+            unless on (volume)
+            (time() - kube_customresource_longhorn_volume_last_backup_timestamp_seconds < 36 * 3600)
+          for: 2h
+          labels:
+            severity: critical
+          annotations:
+            summary: "No Longhorn backup in 36h for {{ $labels.namespace }}/{{ $labels.pvc }}"
+            description: >-
+              Longhorn volume {{ $labels.volume }} has no completed backup to B2
+              in the last 36 hours (or ever). If every volume fires at once, the
+              BackupTarget is likely unavailable (kubectl -n longhorn-system get
+              backuptarget default). Otherwise check the backup-daily RecurringJob.
+        - alert: LonghornBackupFailed
+          expr: longhorn_backup_state == 4
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn backup {{ $labels.backup }} of {{ $labels.volume }} is in Error"
+    - name: postgres-backups
+      rules:
+        - alert: PostgresBaseBackupStale
+          expr: |
+            time() - max by (namespace, cluster) (
+              kube_customresource_cnpg_backup_stopped_timestamp_seconds{phase="completed"}
+            ) > 36 * 3600
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "No completed base backup in 36h for {{ $labels.namespace }}/{{ $labels.cluster }}"
+        - alert: PostgresBaseBackupMissing
+          expr: |
+            absent(kube_customresource_cnpg_backup_stopped_timestamp_seconds{phase="completed", cluster="postgresql-18"})
+          for: 36h
+          labels:
+            severity: critical
+          annotations:
+            summary: "postgresql-18 has no completed base backup at all"
+        - alert: PostgresWALArchivingFailing
+          expr: increase(cnpg_pg_stat_archiver_failed_count[30m]) > 0
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WAL archiving to B2 is failing on {{ $labels.pod }}"
+            description: >-
+              Point-in-time recovery is degrading and pg_wal will grow until
+              the volume fills. Check the plugin-barman-cloud sidecar logs.
+        - alert: PostgresWALArchivingStale
+          # CNPG sets archive_timeout=5min, so the primary archives at least
+          # every 5 minutes even when idle. Replicas don't archive: primary only.
+          expr: |
+            cnpg_pg_stat_archiver_seconds_since_last_archival > 1800
+            and on (namespace, pod) cnpg_pg_replication_in_recovery == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No WAL archived from {{ $labels.pod }} in 30m"
