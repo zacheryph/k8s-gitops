@@ -125,6 +125,7 @@ rules:
   - velero.io
   - autopilot.k0sproject.io
   - k0s.k0sproject.io
+  - barmancloud.cnpg.io
   resources:
   - '*'
   verbs:
