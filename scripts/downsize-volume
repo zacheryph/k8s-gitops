@@ -1,187 +1,189 @@
-#!/usr/bin/env python3
-"""Downsize a PVC: copy its data to a same-name PVC at a smaller new size.
+#!/usr/bin/env bash
+# Downsize a PVC: copy its data to a same-name PVC at a smaller size.
+#
+# Usage: downsize-volume <volume> <new-size>
+#   volume:   PVC name, or namespace/name (bare name uses the current namespace)
+#   new-size: whole binary size, e.g. 256Mi, 2Gi
+#
+#   old PVC --pv-migrate--> downsize-tmp
+#   delete old PVC, recreate it under the same name at <new-size>
+#   downsize-tmp --pv-migrate--> new PVC
+#
+# Stop the workload first (and suspend whatever would restart it or re-apply
+# the PVC); this script refuses to run while a pod mounts the volume or while
+# the PVC's Flux Kustomization/HelmRelease is not suspended.
+#
+# This does NOT update GitOps: set the new size in your manifest afterwards.
+# See docs/volume-downsize.md.
+set -euo pipefail
 
-Usage: downsize-volume <volume> <new-size>
-  volume:   PVC name, or namespace/name
-  new-size: whole binary size, e.g. 256Mi, 2Gi
+TMP=downsize-tmp
+# Annotations the PV controller sets on a bound claim; not copied to the new one.
+SKIP_ANNOTATIONS='^(pv\.kubernetes\.io|volume\.beta\.kubernetes\.io|volume\.kubernetes\.io)/|^kubectl\.kubernetes\.io/last-applied-configuration$'
 
-Stupid on purpose: no GitOps edits, no HelmRelease handling, no manifests.
-It stages the data through a temporary "downsize-tmp" PVC (pv-migrate),
-deletes the old PVC, recreates it under the same name at the new size, and
-copies the data back. You must stop the workload first; this script refuses
-to run while any pod still mounts the volume.
+die() { echo "ERROR: $*" >&2; exit 1; }
+run() { printf '+ %s\n' "$*" >&2; "$@"; }
+banner() { printf '%s\n%s\n%s\n' "$(printf '=%.0s' {1..72})" "$*" "$(printf '=%.0s' {1..72})"; }
 
-WARNING: this does NOT update GitOps. Afterwards, set the size in your
-GitOps manifest (PVC or volumeClaimTemplate) to the new size, or Flux will
-recreate/drift the claim at the old size.
-"""
+# Quantity -> bytes. Integer quantities only (that's what PVCs report in practice).
+to_bytes() {
+  local q=$1 n unit
+  [[ $q =~ ^([0-9]+)(Ki|Mi|Gi|Ti|Pi|k|M|G|T|P)?$ ]] || die "Unsupported storage quantity: $q"
+  n=${BASH_REMATCH[1]} unit=${BASH_REMATCH[2]}
+  case $unit in
+    Ki) echo $((n << 10)) ;; Mi) echo $((n << 20)) ;; Gi) echo $((n << 30)) ;;
+    Ti) echo $((n << 40)) ;; Pi) echo $((n << 50)) ;;
+    k) echo $((n * 1000)) ;; M) echo $((n * 1000 ** 2)) ;; G) echo $((n * 1000 ** 3)) ;;
+    T) echo $((n * 1000 ** 4)) ;; P) echo $((n * 1000 ** 5)) ;;
+    *) echo "$n" ;;
+  esac
+}
 
-import json
-import re
-import shlex
-import subprocess
-import sys
-import time
-from decimal import Decimal
+k() { kubectl -n "$ns" "$@"; }
 
-import yaml
+pvc_exists() { [[ -n $(k get pvc "$1" --ignore-not-found -o name) ]]; }
 
-TMP_NAME = "downsize-tmp"
-BANNER = "=" * 72
+busy_pods() {
+  k get pods -o json | jq -r --arg c "$1" '.items[]
+    | select(.status.phase != "Succeeded" and .status.phase != "Failed")
+    | select(any(.spec.volumes[]?; .persistentVolumeClaim.claimName == $c))
+    | .metadata.name'
+}
 
+assert_idle() {
+  local pods
+  pods=$(busy_pods "$1")
+  [[ -z $pods ]] || die "PVC $ns/$1 is still mounted by: ${pods//$'\n'/ }. Scale the workload to zero first."
+}
 
-def banner(title):
-    print(BANNER)
-    print(title)
-    print(BANNER)
+# The Flux object that applied the PVC must be suspended, or it can re-create
+# the claim at the old size while we swap it.
+assert_flux_suspended() {
+  local kind label name fns
+  for kind in kustomization helmrelease; do
+    label=$([[ $kind == kustomization ]] && echo kustomize || echo helm)
+    name=$(jq -r --arg l "$label.toolkit.fluxcd.io/name" '.metadata.labels[$l] // empty' <<<"$pvc")
+    fns=$(jq -r --arg l "$label.toolkit.fluxcd.io/namespace" '.metadata.labels[$l] // empty' <<<"$pvc")
+    [[ -n $name ]] || continue
+    [[ $(kubectl -n "$fns" get "$kind" "$name" -o jsonpath='{.spec.suspend}') == true ]] ||
+      die "PVC is managed by $kind $fns/$name; suspend it first: flux suspend $kind -n $fns $name"
+  done
+}
 
+# Render a PVC from the source claim with a new name/size. Metadata is only
+# copied for the real claim (so Flux/operators re-adopt it), not for the tmp one.
+render_pvc() {
+  jq --arg name "$1" --arg size "$2" --argjson keep_meta "$3" --arg skip "$SKIP_ANNOTATIONS" '{
+    apiVersion: "v1", kind: "PersistentVolumeClaim",
+    metadata: ({name: $name, namespace: .metadata.namespace}
+      + if $keep_meta then {
+          labels: (.metadata.labels // {}),
+          annotations: ((.metadata.annotations // {}) | with_entries(select(.key | test($skip) | not)))
+        } else {} end),
+    spec: {
+      storageClassName: .spec.storageClassName,
+      accessModes: .spec.accessModes,
+      volumeMode: (.spec.volumeMode // "Filesystem"),
+      resources: {requests: {storage: $size}}
+    }
+  }' <<<"$pvc"
+}
 
-def size_bytes(value):
-    match = re.fullmatch(r"([1-9][0-9]*)([KMGTPE]i)", str(value))
-    if not match:
-        raise ValueError(f"Expected a positive whole binary size (e.g. 256Mi or 2Gi): {value}")
-    return int(match[1]) * 1024 ** ("KMGTPE".index(match[2][0]) + 1)
+create_pvc() {
+  render_pvc "$@" | run kubectl create -f -
+  run kubectl -n "$ns" wait --for=jsonpath='{.status.phase}'=Bound "pvc/$1" --timeout=5m
+}
 
+migrate() {
+  run pv-migrate --source-namespace "$ns" --source "$1" --dest-namespace "$ns" --dest "$2" \
+    --strategies mount,clusterip \
+    --rsync-extra-args='--hard-links --acls --xattrs --sparse --numeric-ids'
+}
 
-def capacity_bytes(value):
-    match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([KMGTPE]i|[kMGTPE])?", str(value))
-    if not match:
-        raise ValueError(f"Unsupported live storage quantity: {value}")
-    suffix = match[2] or ""
-    power = ("KMGTPE".index(suffix[0]) + 1) if suffix.endswith("i") else 0
-    factor = 1024 ** power if power else 1000 ** ("kMGTPE".index(suffix) + 1) if suffix else 1
-    return Decimal(match[1]) * factor
+on_exit() {
+  local rc=$?
+  ((rc == 0)) && return
+  [[ $stage == preflight ]] || echo >&2
+  case $stage in
+    preflight) ;;
+    copy-to-tmp)
+      echo "FAILED copying to $ns/$TMP. $ns/$name is untouched." >&2
+      echo "Delete the tmp claim before retrying: kubectl -n $ns delete pvc $TMP" >&2 ;;
+    recreate)
+      echo "FAILED recreating $ns/$name. Your data is in $ns/$TMP (and old PV $old_pv, Retain)." >&2 ;;
+    copy-back)
+      echo "FAILED copying back. Your data is in $ns/$TMP (and old PV $old_pv, Retain)." >&2
+      echo "$ns/$name exists at $new_size but may be incomplete. Do not start the app." >&2 ;;
+    cleanup)
+      echo "Copy finished; only deleting $ns/$TMP failed. Delete it by hand." >&2 ;;
+  esac
+}
 
+[[ $# -eq 2 ]] || { sed -n '2,17s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+for tool in kubectl jq pv-migrate; do
+  command -v "$tool" >/dev/null || die "$tool not found in PATH"
+done
 
-def run(command, input=None):
-    print("+ " + shlex.join(command), flush=True)
-    subprocess.run(command, check=True, input=input)
+volume=$1 new_size=$2 stage=preflight old_pv=
+trap on_exit EXIT
+if [[ $volume == */* ]]; then
+  ns=${volume%%/*} name=${volume#*/}
+else
+  ns=$(kubectl config view --minify -o jsonpath='{..namespace}')
+  ns=${ns:-default} name=$volume
+fi
 
+[[ $new_size =~ ^[1-9][0-9]*(Ki|Mi|Gi|Ti)$ ]] ||
+  die "Expected a whole binary size like 256Mi or 2Gi, got: $new_size"
+[[ $name != "$TMP" ]] || die "Refusing to downsize the tmp claim itself"
 
-def get_pvc(namespace, name):
-    out = subprocess.check_output(
-        ["kubectl", "-n", namespace, "get", "pvc", name, "-o", "json"], text=True)
-    return json.loads(out)
+pvc=$(k get pvc "$name" -o json) || die "Cannot read PVC $ns/$name"
+[[ $(jq -r .status.phase <<<"$pvc") == Bound ]] || die "PVC $ns/$name is not Bound"
+[[ $(jq -c .spec.accessModes <<<"$pvc") == '["ReadWriteOnce"]' ]] ||
+  die "Only ReadWriteOnce PVCs are supported"
+[[ $(jq '.metadata.ownerReferences // [] | length' <<<"$pvc") == 0 ]] ||
+  die "PVC has ownerReferences ($(jq -r '[.metadata.ownerReferences[].kind] | join(",")' <<<"$pvc")); its owner must manage resizing"
+old_size=$(jq -r .spec.resources.requests.storage <<<"$pvc")
+old_cap=$(jq -r .status.capacity.storage <<<"$pvc")
+old_pv=$(jq -r .spec.volumeName <<<"$pvc")
+(($(to_bytes "$new_size") < $(to_bytes "$old_cap"))) ||
+  die "New size $new_size is not smaller than current capacity $old_cap"
 
+assert_idle "$name"
+assert_flux_suspended
+! pvc_exists "$TMP" ||
+  die "$ns/$TMP already exists (a previous run?). Check it holds nothing you need, then delete it."
 
-def pvc_exists(namespace, name):
-    try:
-        get_pvc(namespace, name)
-        return True
-    except subprocess.CalledProcessError:
-        return False
+banner "Downsizing $ns/$name: $old_cap -> $new_size (PV $old_pv)"
+echo "This deletes and recreates the PVC. It does NOT update GitOps."
+read -r -p "Continue? [y/N] " answer || true
+[[ $answer == [yY] ]] || die "Aborted"
 
+stage=copy-to-tmp
+create_pvc "$TMP" "$old_size" false
+migrate "$name" "$TMP"
 
-def wait_bound(namespace, name, attempts=60):
-    for _ in range(attempts):
-        if get_pvc(namespace, name).get("status", {}).get("phase") == "Bound":
-            return
-        time.sleep(2)
-    raise ValueError(f"Timed out waiting for PVC {name} to become Bound")
+stage=recreate
+assert_idle "$name"
+run kubectl -n "$ns" delete pvc "$name" --wait --timeout=5m
+create_pvc "$name" "$new_size" true
 
+stage=copy-back
+migrate "$TMP" "$name"
 
-def wait_gone(namespace, name, attempts=60):
-    for _ in range(attempts):
-        if not pvc_exists(namespace, name):
-            return
-        time.sleep(2)
-    raise ValueError(f"Timed out waiting for PVC {name} to disappear")
+stage=cleanup
+tmp_pv=$(k get pvc "$TMP" -o jsonpath='{.spec.volumeName}')
+run kubectl -n "$ns" delete pvc "$TMP" --wait --timeout=5m
 
-
-def apply_pvc(namespace, name, size, template):
-    claim = {"apiVersion": "v1", "kind": "PersistentVolumeClaim",
-             "metadata": {"name": name, "namespace": namespace,
-                          "labels": template["metadata"].get("labels", {})},
-             "spec": {"storageClassName": template["spec"].get("storageClassName", "longhorn"),
-                      "accessModes": template["spec"].get("accessModes", ["ReadWriteOnce"]),
-                      "volumeMode": template["spec"].get("volumeMode", "Filesystem"),
-                      "resources": {"requests": {"storage": size}}}}
-    run(["kubectl", "apply", "-f", "-"], input=yaml.safe_dump(claim, sort_keys=False))
-    wait_bound(namespace, name)
-
-
-def migrate(namespace, source, dest, size):
-    run(["pv-migrate", "--source-namespace", namespace, "--dest-namespace", namespace,
-         "--source", source, "--dest", dest, "--strategies", "mount",
-         "--ignore-sizes",
-         "--rsync-extra-args=--hard-links --acls --xattrs --sparse --numeric-ids --checksum"])
-
-
-def current_namespace():
-    try:
-        out = subprocess.check_output(
-            ["kubectl", "config", "view", "--minify",
-             "--output=jsonpath={..namespace}"], text=True)
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        out = ""
-    return out.strip() or "default"
-
-
-def main(argv):
-    if len(argv) != 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    volume, new_size = argv[1], argv[2]
-    namespace, _, name = volume.partition("/")
-    if not name:
-        namespace, name = current_namespace(), volume
-    stage = "preflight"
-    try:
-        banner(f"WARNING: downsizing {namespace}/{name} to {new_size}. "
-               "This does NOT update GitOps — set the size in your manifest afterwards.")
-        new_bytes = size_bytes(new_size)
-
-        source = get_pvc(namespace, name)
-        if source.get("status", {}).get("phase") != "Bound":
-            raise ValueError(f"PVC {namespace}/{name} is not Bound")
-        if source["spec"].get("accessModes") != ["ReadWriteOnce"]:
-            raise ValueError("Only ReadWriteOnce PVCs are supported")
-        old_size = source["spec"]["resources"]["requests"]["storage"]
-        old_bytes = capacity_bytes(source["status"]["capacity"]["storage"])
-        if old_bytes <= new_bytes:
-            raise ValueError(f"New size {new_size} is not smaller than current size {old_size}")
-        old_pv = source["spec"]["volumeName"]
-
-        pods = json.loads(subprocess.check_output(
-            ["kubectl", "get", "pods", "-A", "-o", "json"], text=True))["items"]
-        busy = [p["metadata"]["name"] for p in pods
-                if p["metadata"].get("namespace") == namespace
-                and p.get("status", {}).get("phase") not in ("Succeeded", "Failed")
-                and any(v.get("persistentVolumeClaim", {}).get("claimName") == name
-                        for v in p["spec"].get("volumes", []))]
-        if busy:
-            raise ValueError(f"Volume is still mounted by pod(s): {', '.join(busy)}. "
-                             "Scale the workload to zero first.")
-
-        if pvc_exists(namespace, TMP_NAME):
-            raise ValueError(f"Tmp PVC {namespace}/{TMP_NAME} already exists; "
-                             "delete it (or check for a previous partial run) first.")
-        stage = f"copying {namespace}/{name} -> {namespace}/{TMP_NAME}"
-        apply_pvc(namespace, TMP_NAME, old_size, source)
-        migrate(namespace, name, TMP_NAME, old_size)
-
-        stage = f"recreating {namespace}/{name} at {new_size}"
-        run(["kubectl", "-n", namespace, "delete", "pvc", name])
-        wait_gone(namespace, name)
-        apply_pvc(namespace, name, new_size, source)
-
-        stage = f"copying {namespace}/{TMP_NAME} -> {namespace}/{name}"
-        migrate(namespace, TMP_NAME, name, new_size)
-        run(["kubectl", "-n", namespace, "delete", "pvc", TMP_NAME])
-
-        banner(f"DONE: {namespace}/{name} is now {new_size}.")
-        print(f"WARNING: update the size in your GitOps manifest to {new_size} now, "
-              "or Flux will recreate/drift the claim at the old size.")
-        print(f"Old PV {old_pv} is orphaned (Retain) and still holds the old volume data; "
-              "reclaim it manually after verifying the app.")
-        print("Verify the app mounts the new claim and its data is correct.")
-        return 0
-    except (ValueError, KeyError, subprocess.SubprocessError, FileNotFoundError, OSError) as error:
-        print(f"ERROR during {stage}: {error}", file=sys.stderr)
-        print("Data may be in the tmp PVC; inspect PVCs in the namespace before retrying.",
-              file=sys.stderr)
-        return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+banner "DONE: $ns/$name is now $new_size"
+cat <<EOF
+Next:
+  1. Set the size in your GitOps manifest to $new_size, commit, then resume
+     any Flux Kustomization/HelmRelease you suspended. Otherwise Flux will
+     try to re-apply the old size (and fail: PVCs cannot shrink).
+  2. Start the workload and verify its data.
+  3. Delete the orphaned Retain PVs once verified:
+       old data: kubectl delete pv $old_pv
+       tmp copy: kubectl delete pv $tmp_pv
+     (also remove the matching volumes in Longhorn)
+EOF
