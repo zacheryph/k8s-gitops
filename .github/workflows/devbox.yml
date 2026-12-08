@@ -26,8 +26,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The deployment PR compares against the deployed image's commit.
+          fetch-depth: 0
 
-      - name: Test Octo STS authentication
+      - name: Test devbox scripts
         run: python3 -m unittest discover -s images/devbox/tests -v
 
       - name: Set up Buildx
@@ -135,6 +138,14 @@ jobs:
           git config user.name "hermes-release-bot"
           git config user.email "zacheryph+hermes@gmail.com"
           git checkout -b "${BRANCH}"
+          # Read the deployed commit before the tag is rewritten below.
+          OLD_SHA="$(sed -n 's|.*tag: sha-\([0-9a-f]*\)@sha256:.*|\1|p' services/development/paseo.yaml | head -n1)"
+          {
+            echo "Automated image bump from the \`devbox\` workflow (commit ${SHORT_SHA}, digest \`${DIGEST}\`)."
+            echo
+            # The image is already pushed: still open the PR if this fails.
+            scripts/devbox-changes "${OLD_SHA}" "${SHA}" || echo "Could not list the changes."
+          } > "${RUNNER_TEMP}/pr-body.md"
           sed -i \
             "s|tag: sha-.*@sha256:.*|tag: sha-${SHA}@${DIGEST}|" \
             services/development/paseo.yaml
@@ -146,4 +157,4 @@ jobs:
           gh pr create \
             --base main --head "${BRANCH}" \
             --title "chore(deps): update devbox to sha-${SHORT_SHA}" \
-            --body "Automated image bump from the \`devbox\` workflow (commit ${SHORT_SHA}, digest \`${DIGEST}\`)."
+            --body-file "${RUNNER_TEMP}/pr-body.md"

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Print Markdown describing what changed between two devbox image commits.
+
+Usage: devbox-changes OLD_SHA NEW_SHA (run inside a checkout with full history).
+"""
+import re
+import subprocess
+import sys
+
+DOCKERFILE = "images/devbox/Dockerfile"
+
+
+def git(*args):
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def versions(rev):
+    """Map each base image and ARG *_VERSION in the Dockerfile to its value."""
+    found, dep = {}, None
+    for line in git("show", f"{rev}:{DOCKERFILE}").splitlines():
+        if comment := re.match(r"# renovate:.*\bdepName=(\S+)", line):
+            dep = comment[1]
+        elif arg := re.match(r"ARG (\w+)_VERSION=(\S+)", line):
+            found[dep or arg[1].lower()] = arg[2]
+            dep = None
+        elif base := re.match(r"FROM ([^\s:@]+):?(\S*)", line):
+            # Shorten the digest; it still shows a rebuilt base under one tag.
+            found[base[1]] = re.sub(r"(sha256:\w{12})\w+", r"\1", base[2])
+    return found
+
+
+def report(old, new):
+    try:
+        before, after = versions(old), versions(new)
+        log = git("log", "--no-merges", "--format=%h%x09%s", f"{old}..{new}",
+                  "--", "images/devbox")
+    except subprocess.CalledProcessError:
+        return "Could not compare with the deployed image's commit."
+
+    lines = [f"## Changes since the deployed image (`{old[:7]}`)", ""]
+    rows = [
+        f"| `{name}` | {before.get(name, '—')} | {after.get(name, '—')} |"
+        for name in sorted(before.keys() | after.keys())
+        if before.get(name) != after.get(name)
+    ]
+    if rows:
+        lines += ["| Package | From | To |", "|---|---|---|", *rows]
+    else:
+        lines.append("No pinned versions changed.")
+
+    if log:
+        lines += ["", "### Commits", ""]
+        for entry in log.splitlines():
+            commit, subject = entry.split("\t", 1)
+            # Code spans keep names such as @scope/pkg from notifying anyone.
+            lines.append(f"- {commit} `{subject.replace('`', '')}`")
+
+    lines += ["", "Unpinned apt packages are not compared."]
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    print(report(*sys.argv[1:]))
