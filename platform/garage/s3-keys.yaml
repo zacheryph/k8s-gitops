@@ -14,10 +14,12 @@ stringData:
     S3_FOURTEEN_SECRET_KEY: ENC[AES256_GCM,data:wZEZIcTc7hDKGrKYw9Fl4fqG0h+87cZo1VqoN22rNGryJcSs/tDbhF86oStuBaLYr4VT+bgRrPiHI1FQo13CXA==,iv:S+uygOpoMv2YmwJHpDQ+UER1LMCF9izocD2YAVtAFUA=,tag:o3WaKKMmmDkD5TCZ6ZOvPQ==,type:str]
     S3_HERMES_ACCESS_KEY: ENC[AES256_GCM,data:2gNfN9Z3Fnu2DLzs51oI3Pqf/YhcSDlh5E8GjAadxU8=,iv:cD6vjX3Sdp3KapQinEC28676g6fC0DziwgVehD5O4Ho=,tag:VvA3sQwaHpfPZqhhNKCffA==,type:str]
     S3_HERMES_SECRET_KEY: ENC[AES256_GCM,data:l7mzKCVRQIQCXNZeMhscyNhu7yHauxfZHBO9f23wAI7f8on8Xw4M3B/imO1qyHk/HTkgevxX2K45RYyIg3HkxA==,iv:jOqLoONjG/2qv/sq6N4/Xt3SyNMNAVRL+RA9psi9IZA=,tag:dlQzkuew23cS9J+TNNmSYw==,type:str]
+    S3_TOFU_ACCESS_KEY: ENC[AES256_GCM,data:hHRNr2TKBNqX0ss590bAt64o8vMS+171d2MhQR6CJko=,iv:zb9tgco5eqz/kBUs6HJUKz8AHPeT8KasFxaAlUtjiUM=,tag:vbdOagQ1mgcFHtEIKawN1A==,type:str]
+    S3_TOFU_SECRET_KEY: ENC[AES256_GCM,data:rwLWqANQhtlku9JECHtTlMf8oM+1FDLHX6HS/ovEPy3JPZf5tZR0SoChW8ldTQqj/uh2vmCgKF618N7rlvGPSA==,iv:XNcv7AH46ZD9uIKDu22JrlTe0+Vcib/hu6/S7Uc20Wk=,tag:KM9fm8XMvYNdkIQfIDyj2Q==,type:str]
 sops:
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-06-28T05:15:15Z"
-    mac: ENC[AES256_GCM,data:bYXz18y07K9tg2p6eGD9HvqAQGMtAMwIpnoz3wQ8MUp2uiBfuFRj3PRYjTekjP9yYyw+D87UqwsOBavtUofVQCRYo2oAbCu2W/qN8cCt0WCoN7uvwbJWXVtqNoweoPLRMlAMZpf+4GgvW9vQajXfnBQFJq78XVgKQRB55NQJU8U=,iv:mHPeIrnNhuYZJRJiMbjMUzSwYHEylKgmz3nCLc6GFLk=,tag:TnCwrOIsShP9BqdAEpcHTg==,type:str]
+    lastmodified: "2026-12-08T02:50:08Z"
+    mac: ENC[AES256_GCM,data:LtTXKh4srceJNQaRNnL5Ya9UHrrW4/uKrZjYQEEkIcDAaoIOcW9pIGac2EGqiPh8MQZTFrBh0DWx4KBmEEqVBAc45BPRcfPBIUsxtibHvMqIxjHpmWnDqLiTDVg75YNAUPM6nW5z86H5Q5dtfP8kwZK3bAnzUbBLKXPVoC+sTAo=,iv:YCxVZE6/vWH8gNjoEOOXIanrq7KHlvQ54nEA1VPs0eo=,tag:lDE8ILeVZfHGg8UTFXa5wg==,type:str]
     pgp:
         - created_at: "2026-06-28T04:42:27Z"
           enc: |-
