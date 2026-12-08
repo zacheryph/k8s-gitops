@@ -111,11 +111,11 @@ spec:
         storageSpec:
           volumeClaimTemplate:
             metadata:
-              # Prometheus TSDB is large and transient — never back up the
-              # volume data. This label tells Velero to skip the PVC entirely
-              # (the StatefulSet recreates it on restore).
+              # Prometheus TSDB is large and regenerable: opt out of
+              # Longhorn backups (see docs/backups.md).
               labels:
-                velero.io/exclude-from-backup: "true"
+                recurring-job.longhorn.io/source: enabled
+                recurring-job-group.longhorn.io/no-backup: enabled
             spec:
               storageClassName: longhorn
               accessModes: ["ReadWriteOnce"]
@@ -170,6 +170,45 @@ spec:
       # probe at `/healthz` (the documented process-alive endpoint that
       # only fails if the HTTP server itself is wedged) — which is what
       # the postRender patch above does.
+    # Longhorn backup freshness read straight from the Volume objects
+    # (Longhorn 1.10 has no last-backup-time metric); used by
+    # backup-rules.yaml. RFC3339 timestamps in gauge paths are exported as
+    # unix seconds.
+    kube-state-metrics:
+      rbac:
+        extraRules:
+          - apiGroups: [longhorn.io]
+            resources: [volumes]
+            verbs: [list, watch]
+      customResourceState:
+        enabled: true
+        config:
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: longhorn.io
+                  version: v1beta2
+                  kind: Volume
+                labelsFromPath:
+                  volume: [metadata, name]
+                  namespace: [status, kubernetesStatus, namespace]
+                  pvc: [status, kubernetesStatus, pvcName]
+                  no_backup: [metadata, labels, recurring-job-group.longhorn.io/no-backup]
+                metrics:
+                  # kube_customresource_longhorn_volume_info
+                  - name: longhorn_volume_info
+                    help: Longhorn volume, labelled with its PVC and backup opt-out.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: {}
+                  # kube_customresource_longhorn_volume_last_backup_timestamp_seconds
+                  - name: longhorn_volume_last_backup_timestamp_seconds
+                    help: Time of the volume's last completed backup.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, lastBackupAt]
     kubernetesServiceMonitors:
       enabled: true
     kubeApiServer:

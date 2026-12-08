@@ -13,6 +13,7 @@ resources:
 - hardware.yaml
 - k8tz.yaml
 - longhorn.yaml
+- longhorn-backup.yaml
 - metallb.yaml
 - openclaw.yaml
 - reloader.yaml

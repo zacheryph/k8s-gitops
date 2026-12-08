@@ -16,7 +16,7 @@ bootstrap/          Flux bootstrapping + one Kustomization per layer
 
 1. **`core/`** — Cluster infrastructure: cert-manager, Longhorn (storage), MetalLB (load balancing), k8tz, reloader, external-snapshotter, plus operators (CloudNativePG, Dragonfly, Grafana operator, Strimzi Kafka) and a read-only ServiceAccount for cluster introspection.
 
-2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Promtail monitoring stack, Pocket ID (OIDC), Velero (backup), ExternalDNS (AdGuard Home + Cloudflare).
+2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Promtail monitoring stack, Pocket ID (OIDC), ExternalDNS (AdGuard Home + Cloudflare).
 
 3. **`services/<group>/`** — Application workloads, one Flux Kustomization per group:
    - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS, Hermes Agent, Signal CLI
@@ -48,6 +48,9 @@ Manifests reference variables as literal `${CLUSTER_DOMAIN}`, `${LOAD_BALANCER_*
 - **YAML language server comments** — Every file starts with `# yaml-language-server: $schema=...` for editor support.
 
 ## Operations
+
+Backups (to B2; NFS is never backed up) are
+described in [docs/backups.md](docs/backups.md), including restore steps.
 
 To move an app to a smaller Longhorn PVC while updating its GitOps declaration,
 use [`scripts/downsize-volume`](scripts/downsize-volume) and follow the
