@@ -9,7 +9,7 @@ spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
-      storage: 4Gi
+      storage: 256Mi
   storageClassName: longhorn
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
@@ -88,7 +88,7 @@ spec:
       app:
         enabled: true
         kind: HTTPRoute
-        hostnames: [ "nzb.${CLUSTER_DOMAIN}" ]
+        hostnames: ["nzb.${CLUSTER_DOMAIN}"]
         parentRefs:
           - name: external
             namespace: gateway
