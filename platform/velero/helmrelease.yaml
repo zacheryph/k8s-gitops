@@ -197,6 +197,13 @@ spec:
           # Node-agent Kopia incremental backup of PVC filesystems → B2.
           # Only changed files upload after the first run.
           defaultVolumesToFsBackup: true
+          # Skip NFS-backed volumes (frigate/plex media-pool, immich
+          # photos-pool). Without the policy the node-agent walks the 4 TiB NAS
+          # shares every night: the plex upload alone ran for days and failed
+          # every daily backup from 2026-12-02 on. Same policy daily-critical uses.
+          resourcePolicy:
+            kind: configmap
+            name: velero-volume-policy
           metadata:
             labels:
               backup-tier: daily
