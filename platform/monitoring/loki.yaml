@@ -36,6 +36,10 @@ spec:
         enabled: true
         storageClass: longhorn
         size: 32Gi
+        # Logs are telemetry, not state: opt out of Longhorn backups.
+        labels:
+          recurring-job.longhorn.io/source: enabled
+          recurring-job-group.longhorn.io/no-backup: enabled
     gateway:
       replicas: 0
     backend:
