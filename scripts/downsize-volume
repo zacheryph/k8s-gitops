@@ -11,6 +11,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -68,6 +69,118 @@ def edit(text, edits):
     return text
 
 
+def suspend_edits(node):
+    """Edits that set spec.suspend: true on a HelmRelease node."""
+    suspended = at(node, "spec", "suspend")
+    if suspended:
+        return [replace_scalar(suspended, True)]
+    spec = at(node, "spec")
+    require(not spec.flow_style and spec.start_mark.column == 2, "Expected a block-style HelmRelease spec")
+    index = spec.start_mark.index - 2
+    return [(index, index, "  suspend: true\n")]
+
+
+def dict_at(mapping, *keys):
+    node = mapping
+    for key in keys:
+        require(isinstance(node, dict) and key in node, f"Missing value at {'.'.join(keys)}")
+        node = node[key]
+    return node
+
+
+def pv_migrate_command(context, namespace, source, dest):
+    return ["pv-migrate", "--source-context", context, "--dest-context", context,
+            "--source-namespace", namespace, "--dest-namespace", namespace,
+            "--source", source, "--dest", dest, "--strategies", "mount",
+            "--ignore-sizes", "--rsync-extra-args=--hard-links --acls --xattrs --sparse --numeric-ids --checksum"]
+
+
+def check_pv_migrate_available():
+    help_text = subprocess.check_output(["pv-migrate", "--help"], text=True)
+    require("pv-migrate [command]" in help_text and "--ignore-sizes" in help_text
+            and "--source-context" in help_text and "mount," in help_text,
+            "Install a current pv-migrate with root-command migration and the mount strategy")
+
+
+def make_getter(context, namespace):
+    kubectl = ["kubectl", "--context", context, "--request-timeout=30s"]
+
+    def get(resource, name=None, ns=namespace):
+        command = kubectl + (["-n", ns] if ns else []) + ["get", resource]
+        if name:
+            command.append(name)
+        return json.loads(subprocess.check_output(command + ["-o", "json"], text=True))
+
+    return kubectl, get
+
+
+def validate_pvc_pair(get, source, dest, size, strictly_smaller=True):
+    """Both PVCs Bound, Longhorn, Retain, distinct PVs. Returns (source, dest)."""
+    source_pvc = get("pvc", source)
+    dest_pvc = get("pvc", dest)
+    for pvc in (source_pvc, dest_pvc):
+        spec = pvc["spec"]
+        require(pvc.get("status", {}).get("phase") == "Bound"
+                and not pvc["metadata"].get("deletionTimestamp"), "Both PVCs must be Bound and not deleting")
+        require(spec.get("storageClassName") == "longhorn"
+                and spec.get("volumeMode", "Filesystem") == "Filesystem"
+                and spec.get("accessModes") == ["ReadWriteOnce"], "Live PVC type differs from Git")
+        pv = get("pv", spec["volumeName"], ns=None)
+        require(pv["spec"].get("csi", {}).get("driver") == "driver.longhorn.io",
+                "Both PVs must use the Longhorn CSI driver")
+        require(pv["spec"].get("persistentVolumeReclaimPolicy") == "Retain",
+                "Both PVs must have reclaim policy Retain before copying")
+        require(pv["spec"].get("claimRef", {}).get("uid") == pvc["metadata"]["uid"],
+                "PV claimRef does not match the PVC UID")
+    require(source_pvc["spec"]["volumeName"] != dest_pvc["spec"]["volumeName"], "Source and target share a PV")
+    require(capacity_bytes(dest_pvc["spec"]["resources"]["requests"]["storage"]) == size
+            and capacity_bytes(dest_pvc["status"]["capacity"]["storage"]) == size,
+            "Live destination size differs from Git")
+    source_capacity = capacity_bytes(source_pvc["status"]["capacity"]["storage"])
+    require(source_capacity > size if strictly_smaller else source_capacity >= size,
+            "Live source must be larger than the destination")
+    return source_pvc, dest_pvc
+
+
+def check_consumers_stopped(get, names):
+    def uses_claim(spec):
+        return any(v.get("persistentVolumeClaim", {}).get("claimName") in names
+                   for v in spec.get("volumes", []))
+
+    pods = get("pods")["items"]
+    busy = [p["metadata"]["name"] for p in pods if uses_claim(p["spec"])
+            and p.get("status", {}).get("phase") not in ("Succeeded", "Failed")]
+    require(not busy, "PVCs still referenced by pods (including pending/terminating): " + ", ".join(busy))
+    workloads = get("deployments,statefulsets")["items"]
+    consumers = [w for w in workloads if uses_claim(w["spec"]["template"]["spec"])]
+    require(consumers, "No Deployment/StatefulSet consumer found; unsupported workload")
+    require(all(w["spec"].get("replicas", 1) == 0 for w in consumers),
+            "Scale every consuming Deployment/StatefulSet to zero first")
+    consumer_names = {(w["kind"], w["metadata"]["name"]) for w in consumers}
+    require(not any((h["spec"]["scaleTargetRef"]["kind"], h["spec"]["scaleTargetRef"]["name"])
+                    in consumer_names for h in get("hpa")["items"]),
+            "Remove/suspend autoscalers targeting the stopped workloads before migrating")
+
+
+def wait_until_gone(get, resource, name, ns, attempts=60):
+    for _ in range(attempts):
+        try:
+            get(resource, name, ns=ns)
+        except (subprocess.CalledProcessError, ValueError, KeyError):
+            return
+        time.sleep(1)
+    raise ValueError(f"Timed out waiting for {resource} {name} to disappear")
+
+
+def wait_until_bound(get, name, ns, attempts=60):
+    for _ in range(attempts):
+        pvc = get("pvc", name, ns=ns)
+        if pvc.get("status", {}).get("phase") == "Bound":
+            return pvc
+        time.sleep(1)
+    raise ValueError(f"Timed out waiting for PVC {name} to become Bound")
+
+
 def load_plan(args):
     text = args.manifest.read_text()
     docs = list(yaml.safe_load_all(text))
@@ -119,15 +232,7 @@ def load_plan(args):
 def prepare(args):
     text, _, node, _, target, destinations = load_plan(args)
     require(not destinations, "Destination already exists in the manifest; use migrate after preparation")
-    suspended = at(node, "spec", "suspend")
-    if suspended:
-        edits = [replace_scalar(suspended, True)]
-    else:
-        spec = at(node, "spec")
-        require(not spec.flow_style and spec.start_mark.column == 2, "Expected a block-style HelmRelease spec")
-        index = spec.start_mark.index - 2
-        edits = [(index, index, "  suspend: true\n")]
-    result = edit(text, edits)
+    result = edit(text, suspend_edits(node))
     result = result.rstrip() + "\n---\n# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json\n"
     result += yaml.safe_dump(target, sort_keys=False)
     print_diff(args.manifest, text, result)
@@ -143,9 +248,9 @@ def print_diff(path, before, after):
                                             fromfile=str(path), tofile=str(path)))
 
 
-def run(command):
+def run(command, input=None):
     print("+ " + shlex.join(command), flush=True)
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, input=input)
 
 
 def migrate(args):
@@ -163,25 +268,13 @@ def migrate(args):
         edits.append(replace_scalar(ref, args.dest))
     result = edit(text, edits)
     print_diff(args.manifest, text, result)
-    command = ["pv-migrate", "--source-context", args.context, "--dest-context", args.context,
-               "--source-namespace", args.namespace, "--dest-namespace", args.namespace,
-               "--source", args.source, "--dest", args.dest, "--strategies", "mount",
-               "--ignore-sizes", "--rsync-extra-args=--hard-links --acls --xattrs --sparse --numeric-ids --checksum"]
+    command = pv_migrate_command(args.context, args.namespace, args.source, args.dest)
     if not args.execute:
         print("Planned copy: " + shlex.join(command))
         print("Preview only. See docs/volume-downsize.md before adding --execute.")
         return
-    help_text = subprocess.check_output(["pv-migrate", "--help"], text=True)
-    require("pv-migrate [command]" in help_text and "--ignore-sizes" in help_text
-            and "--source-context" in help_text and "mount," in help_text,
-            "Install a current pv-migrate with root-command migration and the mount strategy")
-    kubectl = ["kubectl", "--context", args.context, "--request-timeout=30s"]
-
-    def get(resource, name=None, namespace=args.namespace):
-        command = kubectl + (["-n", namespace] if namespace else []) + ["get", resource]
-        if name:
-            command.append(name)
-        return json.loads(subprocess.check_output(command + ["-o", "json"], text=True))
+    check_pv_migrate_available()
+    _, get = make_getter(args.context, args.namespace)
 
     live_release = get("helmreleases.helm.toolkit.fluxcd.io", release["metadata"]["name"])
     require(live_release["spec"].get("suspend") is True, "Live HelmRelease must be suspended")
@@ -190,54 +283,154 @@ def migrate(args):
     require(not any(c["type"] == "Reconciling" and c["status"] == "True"
                     for c in live_release.get("status", {}).get("conditions", [])),
             "Helm reconciliation is still running; wait for it to finish")
-    source = get("pvc", args.source)
     dest = get("pvc", args.dest)
-    for pvc in (source, dest):
-        spec = pvc["spec"]
-        require(pvc.get("status", {}).get("phase") == "Bound"
-                and not pvc["metadata"].get("deletionTimestamp"), "Both PVCs must be Bound and not deleting")
-        require(spec.get("storageClassName") == "longhorn"
-                and spec.get("volumeMode", "Filesystem") == "Filesystem"
-                and spec.get("accessModes") == ["ReadWriteOnce"], "Live PVC type differs from Git")
-        pv = get("pv", spec["volumeName"], namespace=None)
-        require(pv["spec"].get("csi", {}).get("driver") == "driver.longhorn.io",
-                "Both PVs must use the Longhorn CSI driver")
-        require(pv["spec"].get("persistentVolumeReclaimPolicy") == "Retain",
-                "Both PVs must have reclaim policy Retain before copying")
-        require(pv["spec"].get("claimRef", {}).get("uid") == pvc["metadata"]["uid"],
-                "PV claimRef does not match the PVC UID")
-    require(source["spec"]["volumeName"] != dest["spec"]["volumeName"], "Source and target share a PV")
+    validate_pvc_pair(get, args.source, args.dest, size_bytes(args.size))
     require(dest["metadata"].get("labels", {}).get(LABEL) == args.source,
             "Destination is missing the migration label; refusing to overwrite an unrelated PVC")
-    require(capacity_bytes(dest["spec"]["resources"]["requests"]["storage"]) == size_bytes(args.size)
-            and capacity_bytes(dest["status"]["capacity"]["storage"]) == size_bytes(args.size),
-            "Live destination size differs from Git")
-    require(capacity_bytes(source["status"]["capacity"]["storage"]) > size_bytes(args.size),
-            "Live source must be larger than the destination")
-    names = {args.source, args.dest}
-
-    def uses_claim(spec):
-        return any(v.get("persistentVolumeClaim", {}).get("claimName") in names
-                   for v in spec.get("volumes", []))
-
-    pods = get("pods")["items"]
-    busy = [p["metadata"]["name"] for p in pods if uses_claim(p["spec"])
-            and p.get("status", {}).get("phase") not in ("Succeeded", "Failed")]
-    require(not busy, "PVCs still referenced by pods (including pending/terminating): " + ", ".join(busy))
-    workloads = get("deployments,statefulsets")["items"]
-    consumers = [w for w in workloads if uses_claim(w["spec"]["template"]["spec"])]
-    require(consumers, "No Deployment/StatefulSet consumer found; unsupported workload")
-    require(all(w["spec"].get("replicas", 1) == 0 for w in consumers),
-            "Scale every consuming Deployment/StatefulSet to zero first")
-    consumer_names = {(w["kind"], w["metadata"]["name"]) for w in consumers}
-    require(not any((h["spec"]["scaleTargetRef"]["kind"], h["spec"]["scaleTargetRef"]["name"])
-                    in consumer_names for h in get("hpa")["items"]),
-            "Remove/suspend autoscalers targeting the stopped workloads before migrating")
+    check_consumers_stopped(get, {args.source, args.dest})
     # No catch/finally that restarts the app: on copy failure it must stay stopped.
     run(command)
     require(args.manifest.read_text() == text, "Manifest changed during copy; update existingClaim manually")
     args.manifest.write_text(result)
     print("Copy completed; existingClaim updated locally. Both PVCs remain in Git and the app is paused.")
+    print("Set spec.suspend: false, review/merge the cutover, then verify Flux and the application.")
+
+
+def operator_mode(args):
+    """Operator mode is selected by --storage-path (with --tmp); app-template mode by --dest."""
+    storage_path = getattr(args, "storage_path", None)
+    tmp = getattr(args, "tmp", None)
+    dest = getattr(args, "dest", None)
+    if storage_path or tmp:
+        require(storage_path and tmp, "Operator mode requires both --storage-path and --tmp")
+        require(not dest, "Operator mode does not take --dest: the new PVC reuses the source name")
+        return True
+    require(dest, "App-template mode requires --dest")
+    return False
+
+
+def load_operator_plan(args, prepared=False):
+    """Plan for an operator-generated StatefulSet claim (e.g. Alertmanager).
+
+    The source PVC is not declared in Git: the operator creates it from the
+    volumeClaimTemplate at --storage-path under the HelmRelease values. The
+    final PVC must reuse the source name, so data is staged through a
+    temporary PVC (--tmp, declared in Git by prepare) in two pv-migrate
+    hops: source -> tmp, then tmp -> new same-name PVC.
+    """
+    text = args.manifest.read_text()
+    docs = list(yaml.safe_load_all(text))
+    nodes = list(yaml.compose_all(text))
+    pairs = [(doc, node) for doc, node in zip(docs, nodes) if isinstance(doc, dict)]
+    releases = [(doc, node) for doc, node in pairs if doc.get("kind") == "HelmRelease"]
+    require(len(releases) == 1, "Find exactly one HelmRelease in --manifest")
+    release, release_node = releases[0]
+    require(release["metadata"].get("namespace", args.namespace) == args.namespace,
+            "HelmRelease namespace differs from --namespace")
+    keys = args.storage_path.split(".")
+    require(len(keys) >= 4 and all(keys), "--storage-path must be a dotted path to the storage scalar")
+    storage_node = at(release_node, "spec", "values", *keys)
+    require(storage_node is not None, f"Storage scalar not found at {args.storage_path}")
+    git_size = dict_at(release["spec"]["values"], *keys)
+    if prepared:
+        # prepare already rewrote the storage scalar to the destination size.
+        require(size_bytes(git_size) == size_bytes(args.size),
+                "Storage request in Git must already equal the destination size; run prepare first")
+    else:
+        require(size_bytes(args.size) < size_bytes(git_size),
+                "Destination size must be smaller than the storage request in Git")
+    destinations = [doc for doc, _ in pairs if doc.get("kind") == "PersistentVolumeClaim"
+                    and doc.get("metadata", {}).get("name") == args.tmp]
+    if destinations:
+        tmp_size = destinations[0]["spec"]["resources"]["requests"]["storage"]
+    else:
+        tmp_size = getattr(args, "tmp_size", None) or git_size
+    require(size_bytes(tmp_size) >= size_bytes(args.size),
+            "--tmp-size must be at least the destination size")
+    require(args.tmp != args.source and len(args.tmp) <= 63
+            and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", args.tmp),
+            "Use a different tmp name: lowercase DNS label, at most 63 characters")
+    target = {"apiVersion": "v1", "kind": "PersistentVolumeClaim",
+              "metadata": {"name": args.tmp, "namespace": args.namespace,
+                           "labels": {LABEL: args.source}},
+              "spec": {"storageClassName": "longhorn", "accessModes": ["ReadWriteOnce"],
+                       "resources": {"requests": {"storage": tmp_size}}}}
+    return text, release, release_node, keys, storage_node, target, destinations
+
+
+def operator_prepare(args):
+    text, _, node, keys, storage_node, target, destinations = load_operator_plan(args)
+    require(not destinations, "Tmp PVC already exists in the manifest; use migrate after preparation")
+    edits = suspend_edits(node) + [replace_scalar(storage_node, args.size)]
+    result = edit(text, edits)
+    result = result.rstrip() + "\n---\n# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json\n"
+    result += yaml.safe_dump(target, sort_keys=False)
+    print_diff(args.manifest, text, result)
+    if args.write:
+        args.manifest.write_text(result)
+        print("Prepared Git changes. Merge them, wait for Flux, then stop the app and run migrate.")
+    else:
+        print("Preview only. Add --write to update the local manifest; no cluster calls were made.")
+
+
+def operator_migrate(args):
+    text, release, _, keys, _, target, destinations = load_operator_plan(args, prepared=True)
+    require(len(destinations) == 1 and destinations[0] == target,
+            "Tmp PVC manifest must match prepare output, including size and migration label")
+    require(release["spec"].get("suspend") is True,
+            "Commit spec.suspend: true on the HelmRelease and let Flux apply it first")
+    first = pv_migrate_command(args.context, args.namespace, args.source, args.tmp)
+    second = pv_migrate_command(args.context, args.namespace, args.tmp, args.source)
+    if not args.execute:
+        print("Planned copy 1: " + shlex.join(first))
+        print("Planned copy 2: " + shlex.join(second))
+        print("Planned recreate: delete PVC " + args.source + ", create same-name PVC at " + args.size)
+        print("Preview only. See docs/volume-downsize.md before adding --execute.")
+        return
+    check_pv_migrate_available()
+    kubectl, get = make_getter(args.context, args.namespace)
+
+    live_release = get("helmreleases.helm.toolkit.fluxcd.io", release["metadata"]["name"])
+    require(live_release["spec"].get("suspend") is True, "Live HelmRelease must be suspended")
+    live_storage = dict_at(live_release["spec"].get("values", {}), *keys)
+    require(size_bytes(live_storage) > size_bytes(args.size),
+            "Live storage request is not larger than the destination")
+    require(not any(c["type"] == "Reconciling" and c["status"] == "True"
+                    for c in live_release.get("status", {}).get("conditions", [])),
+            "Helm reconciliation is still running; wait for it to finish")
+    tmp_pvc = get("pvc", args.tmp)
+    # The tmp claim defaults to the source size, so it may equal the source.
+    source_pvc, _ = validate_pvc_pair(get, args.source, args.tmp,
+                                      size_bytes(target["spec"]["resources"]["requests"]["storage"]),
+                                      strictly_smaller=False)
+    require(capacity_bytes(source_pvc["status"]["capacity"]["storage"]) > size_bytes(args.size),
+            "Live source must be larger than the destination")
+    require(tmp_pvc["metadata"].get("labels", {}).get(LABEL) == args.source,
+            "Tmp PVC is missing the migration label; refusing to overwrite an unrelated PVC")
+    check_consumers_stopped(get, {args.source, args.tmp})
+
+    run(first)
+    # Recreate the final claim under the source name at the new size. The PV
+    # (Retain) is deliberately left behind as an orphan: it keeps the old
+    # volume data until manual cleanup after verification.
+    old_pv = source_pvc["spec"]["volumeName"]
+    run(kubectl + ["-n", args.namespace, "delete", "pvc", args.source])
+    wait_until_gone(get, "pvc", args.source, args.namespace)
+    new_claim = {"apiVersion": "v1", "kind": "PersistentVolumeClaim",
+                 "metadata": {"name": args.source, "namespace": args.namespace,
+                              "labels": source_pvc["metadata"].get("labels", {})},
+                 "spec": {"storageClassName": source_pvc["spec"].get("storageClassName", "longhorn"),
+                          "accessModes": source_pvc["spec"].get("accessModes", ["ReadWriteOnce"]),
+                          "volumeMode": source_pvc["spec"].get("volumeMode", "Filesystem"),
+                          "resources": {"requests": {"storage": args.size}}}}
+    run(kubectl + ["apply", "-f", "-"], input=yaml.safe_dump(new_claim, sort_keys=False))
+    new_pvc = wait_until_bound(get, args.source, args.namespace)
+    require(capacity_bytes(new_pvc["status"]["capacity"]["storage"]) == size_bytes(args.size),
+            "Recreated PVC size differs from the destination size")
+    run(second)
+    require(args.manifest.read_text() == text, "Manifest changed during copy; update the storage size manually")
+    print("Copy completed. Tmp PVC " + args.tmp + " remains in Git and the cluster until verified.")
+    print("Orphaned old PV " + old_pv + " (Retain) keeps the old volume data; reclaim it manually after verification.")
     print("Set spec.suspend: false, review/merge the cutover, then verify Flux and the application.")
 
 
@@ -249,16 +442,25 @@ def main():
         command.add_argument("--manifest", type=Path, required=True)
         command.add_argument("--namespace", required=True, help="Effective namespace after Kustomize")
         command.add_argument("--source", required=True)
-        command.add_argument("--dest", required=True)
+        command.add_argument("--dest", help="App-template mode: destination PVC name")
         command.add_argument("--size", required=True, help="New size, e.g. 2Gi")
+        command.add_argument("--storage-path",
+                             help="Operator mode: dotted path under spec.values to the storage scalar, "
+                                  "e.g. alertmanager.alertmanagerSpec.storage.volumeClaimTemplate.spec.resources.requests.storage")
+        command.add_argument("--tmp", help="Operator mode: temporary PVC name for the double-hop copy")
+        command.add_argument("--tmp-size", help="Operator mode: tmp PVC size (default: source size in Git)")
         if name == "prepare":
             command.add_argument("--write", action="store_true", help="Write local GitOps preparation")
         else:
             command.add_argument("--context", required=True, help="Explicit kubeconfig context for both volumes")
-            command.add_argument("--execute", action="store_true", help="Copy data and update local existingClaim")
+            command.add_argument("--execute", action="store_true",
+                                 help="Copy data (and update local existingClaim in app-template mode)")
     args = parser.parse_args()
     try:
-        (prepare if args.command == "prepare" else migrate)(args)
+        if operator_mode(args):
+            (operator_prepare if args.command == "prepare" else operator_migrate)(args)
+        else:
+            (prepare if args.command == "prepare" else migrate)(args)
     except (ValueError, KeyError, OSError, yaml.YAMLError, subprocess.SubprocessError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
