@@ -13,7 +13,8 @@ Paseo is also installed in the image and runs in a separate deployment at
 Built by [`.github/workflows/devbox.yml`](../../.github/workflows/devbox.yml)
 on every push to `main` touching this directory. The workflow smoke-tests the
 image, pushes `ghcr.io/zacheryph/devbox:sha-<commit>` and opens a PR that
-pins the new digest in both `bb.yaml` and `paseo.yaml`. Renovate bumps the base
+pins the new digest in `paseo.yaml`. The PR lists the version changes and
+`images/devbox/` commits since the deployed image. Renovate bumps the base
 image and every
 `ARG *_VERSION` (each has a `# renovate:` comment).
 
@@ -269,7 +270,7 @@ plugins are migrated.
 2. Merge the image/deployment changes. Paseo's HelmRelease initially stays
    suspended because the currently pinned devbox image does not contain Paseo.
    The devbox workflow builds and smoke-tests both bb and Paseo, publishes the
-   image, and opens a digest-bump PR for both deployments. That PR also sets
+   image, and opens a digest-bump PR. That PR also sets
    Paseo's `spec.suspend` to `false`. Merge the bump PR to start Paseo.
 3. Open `https://paseo.${CLUSTER_DOMAIN}`, complete Pocket-ID login, then enter
    the daemon password when Paseo requests it. Sign in to your providers, or
