@@ -204,5 +204,163 @@ class DownsizeTests(unittest.TestCase):
                 self.assertEqual(self.path.read_text(), before)
 
 
+class OperatorDownsizeTests(unittest.TestCase):
+    """Operator-generated StatefulSet claims (e.g. Alertmanager) double-hop through a tmp PVC."""
+
+    STORAGE_PATH = "alertmanager.alertmanagerSpec.storage.volumeClaimTemplate.spec.resources.requests.storage"
+    SOURCE = "alertmanager-kube-prometheus-stack-db-alertmanager-kube-prometheus-stack-0"
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "prometheus-stack.yaml"
+        self.original = (ROOT / "platform/monitoring/prometheus-stack.yaml").read_text()
+        self.path.write_text(self.original)
+        self.args = argparse.Namespace(manifest=self.path, namespace="monitoring", source=self.SOURCE,
+                                       dest=None, size="256Mi", storage_path=self.STORAGE_PATH,
+                                       tmp="alertmanager-tmp", tmp_size=None, write=True,
+                                       context="test-cluster", execute=True)
+        self.output = contextlib.redirect_stdout(io.StringIO())
+        self.output.__enter__()
+        self.addCleanup(self.output.__exit__, None, None, None)
+
+    def prepare(self):
+        module.operator_prepare(self.args)
+        return self.path.read_text()
+
+    def cluster(self):
+        release = next(doc for doc in yaml.safe_load_all(self.path.read_text())
+                       if doc.get("kind") == "HelmRelease")
+        # The live release is suspended, so Flux has not applied the new size yet.
+        release["spec"]["values"]["alertmanager"]["alertmanagerSpec"]["storage"][
+            "volumeClaimTemplate"]["spec"]["resources"]["requests"]["storage"] = "1Gi"
+        claims = {}
+        pvs = {}
+        for name, size in ((self.SOURCE, "1Gi"), (self.args.tmp, "1Gi")):
+            claims[name] = {"metadata": {"name": name, "uid": name, "labels": {module.LABEL: self.SOURCE}},
+                            "spec": {"storageClassName": "longhorn", "accessModes": ["ReadWriteOnce"],
+                                     "volumeName": "pv-" + name, "resources": {"requests": {"storage": size}}},
+                            "status": {"phase": "Bound", "capacity": {"storage": size}}}
+            pvs["pv-" + name] = {"spec": {"csi": {"driver": "driver.longhorn.io"},
+                                         "claimRef": {"uid": name}, "persistentVolumeReclaimPolicy": "Retain"}}
+        volumes = [{"persistentVolumeClaim": {"claimName": self.SOURCE}}]
+        return {"helmreleases.helm.toolkit.fluxcd.io": release, "pvc": claims, "pv": pvs,
+                "pods": {"items": []}, "hpa": {"items": []},
+                "deployments,statefulsets": {"items": [{"kind": "StatefulSet", "metadata": {"name": "alertmanager"},
+                    "spec": {"replicas": 0, "template": {"spec": {"volumes": volumes}}}}]}}
+
+    def simulate(self, state, failure=False):
+        calls = []
+
+        def output(command, **kwargs):
+            if command == ["pv-migrate", "--help"]:
+                return "pv-migrate [command] --ignore-sizes --source-context [mount,clusterip]"
+            self.assertEqual(command[:3], ["kubectl", "--context", "test-cluster"])
+            index = command.index("get")
+            resource = command[index + 1]
+            value = state[resource]
+            if resource in ("pvc", "pv"):
+                if command[index + 2] not in value:
+                    raise subprocess.CalledProcessError(1, command)
+                value = value[command[index + 2]]
+            return json.dumps(value)
+
+        def execute(command, **kwargs):
+            calls.append((command, kwargs.get("input")))
+            if failure:
+                raise subprocess.CalledProcessError(23, command)
+            if "delete" in command and "pvc" in command:
+                state["pvc"].pop(command[-1], None)
+            if "apply" in command:
+                claim = yaml.safe_load(kwargs["input"])
+                name = claim["metadata"]["name"]
+                size = claim["spec"]["resources"]["requests"]["storage"]
+                state["pvc"][name] = {"metadata": {"name": name, "uid": "new-" + name, "labels": {}},
+                                      "spec": {"storageClassName": "longhorn", "accessModes": ["ReadWriteOnce"],
+                                               "volumeName": "pv-new", "resources": {"requests": {"storage": size}}},
+                                      "status": {"phase": "Bound", "capacity": {"storage": size}}}
+                state["pv"]["pv-new"] = {"spec": {"csi": {"driver": "driver.longhorn.io"},
+                                                  "claimRef": {"uid": "new-" + name},
+                                                  "persistentVolumeReclaimPolicy": "Retain"}}
+
+        with patch.object(module.subprocess, "check_output", side_effect=output), \
+                patch.object(module, "run", side_effect=execute), \
+                patch.object(module.time, "sleep", lambda _: None):
+            module.operator_migrate(self.args)
+        return calls
+
+    def test_prepare_preview_does_not_write_or_call_cluster(self):
+        self.args.write = False
+        with patch.object(module.subprocess, "check_output", side_effect=AssertionError("cluster accessed")):
+            module.operator_prepare(self.args)
+        self.assertEqual(self.path.read_text(), self.original)
+
+    def test_prepare_suspends_updates_size_and_adds_tmp(self):
+        result = self.prepare()
+        docs = list(yaml.safe_load_all(result))
+        release = next(doc for doc in docs if doc.get("kind") == "HelmRelease")
+        self.assertTrue(release["spec"]["suspend"])
+        storage = release["spec"]["values"]["alertmanager"]["alertmanagerSpec"]["storage"]
+        self.assertEqual(storage["volumeClaimTemplate"]["spec"]["resources"]["requests"]["storage"], "256Mi")
+        claims = [d for d in docs if d.get("kind") == "PersistentVolumeClaim"]
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["metadata"]["name"], "alertmanager-tmp")
+        self.assertEqual(claims[0]["metadata"]["labels"], {module.LABEL: self.SOURCE})
+        self.assertEqual(claims[0]["spec"]["resources"]["requests"]["storage"], "1Gi")
+
+    def test_prepare_rejects_bad_path_and_non_smaller_sizes(self):
+        for key, value in (("storage_path", "alertmanager.nope"), ("size", "1Gi"), ("size", "2Gi")):
+            with self.subTest(key=key, value=value):
+                args = copy.copy(self.args)
+                setattr(args, key, value)
+                with self.assertRaises(ValueError):
+                    module.operator_prepare(args)
+                self.assertEqual(self.path.read_text(), self.original)
+
+    def test_migrate_preview_has_no_external_calls(self):
+        before = self.prepare()
+        self.args.execute = False
+        with patch.object(module.subprocess, "check_output", side_effect=AssertionError("cluster accessed")):
+            module.operator_migrate(self.args)
+        self.assertEqual(self.path.read_text(), before)
+
+    def test_migrate_double_hops_and_recreates_same_name_claim(self):
+        before = self.prepare()
+        state = self.cluster()
+        calls = self.simulate(state)
+        commands = [command for command, _ in calls]
+        copies = [command for command in commands if command[0] == "pv-migrate"]
+        self.assertEqual(len(copies), 2)
+        self.assertEqual(copies[0][copies[0].index("--source") + 1], self.SOURCE)
+        self.assertEqual(copies[0][copies[0].index("--dest") + 1], self.args.tmp)
+        self.assertEqual(copies[1][copies[1].index("--source") + 1], self.args.tmp)
+        self.assertEqual(copies[1][copies[1].index("--dest") + 1], self.SOURCE)
+        self.assertTrue(any("delete" in command and "pvc" in command for command in commands))
+        applies = [(command, data) for command, data in calls if "apply" in command]
+        self.assertEqual(len(applies), 1)
+        recreated = yaml.safe_load(applies[0][1])
+        self.assertEqual(recreated["metadata"]["name"], self.SOURCE)
+        self.assertEqual(recreated["spec"]["resources"]["requests"]["storage"], "256Mi")
+        self.assertEqual(state["pvc"][self.SOURCE]["status"]["capacity"]["storage"], "256Mi")
+        self.assertIn(self.args.tmp, state["pvc"])
+        self.assertEqual(self.path.read_text(), before)
+
+    def test_migrate_rejects_running_consumer_without_copying(self):
+        self.prepare()
+        state = self.cluster()
+        state["deployments,statefulsets"]["items"][0]["spec"]["replicas"] = 1
+        with self.assertRaises(ValueError), patch.object(module, "run") as run:
+            self.simulate(state)
+        run.assert_not_called()
+
+    def test_failed_first_copy_leaves_claims_intact(self):
+        self.prepare()
+        state = self.cluster()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.simulate(state, failure=True)
+        self.assertIn(self.SOURCE, state["pvc"])
+        self.assertIn(self.args.tmp, state["pvc"])
+
+
 if __name__ == "__main__":
     unittest.main()
