@@ -9,7 +9,7 @@ spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
-      storage: 48Gi
+      storage: 32Gi
   storageClassName: longhorn
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
@@ -117,7 +117,7 @@ spec:
         kind: HTTPRoute
         annotations:
           dns.routine.sh/external: "true"
-        hostnames: [ "plex.${CLUSTER_DOMAIN}" ]
+        hostnames: ["plex.${CLUSTER_DOMAIN}"]
         parentRefs:
           - name: external
             namespace: gateway
