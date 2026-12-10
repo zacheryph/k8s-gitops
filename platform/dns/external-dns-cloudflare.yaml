@@ -13,8 +13,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: external-dns
-  upgrade:
-    crds: CreateReplace
   values:
     provider:
       name: cloudflare

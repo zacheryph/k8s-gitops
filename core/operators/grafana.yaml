@@ -18,21 +18,10 @@ kind: HelmRelease
 metadata:
   name: grafana-operator
 spec:
-  interval: 15m
+  interval: 1h
   chartRef:
     kind: OCIRepository
     name: grafana-operator
-  timeout: 20m
-  install:
-    crds: CreateReplace
-    disableWait: true
-    remediation:
-      retries: 5
-  upgrade:
-    crds: CreateReplace
-    remediation:
-      retries: 8
-      remediateLastFailure: true
 
   values:
     logging:

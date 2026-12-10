@@ -20,20 +20,9 @@ metadata:
   name: metacontroller
 spec:
   interval: 1h
-  timeout: 10m
   chartRef:
     kind: OCIRepository
     name: metacontroller
-  install:
-    crds: CreateReplace
-    remediation:
-      retries: 3
-  upgrade:
-    crds: CreateReplace
-    cleanupOnFail: true
-    remediation:
-      strategy: rollback
-      retries: 3
 
   values:
     podSecurityContext:

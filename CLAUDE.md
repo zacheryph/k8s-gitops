@@ -55,6 +55,7 @@ All layers decrypt with SOPS (`sops-gpg` secret) and run `postBuild.substituteFr
 
 - **One file per app**, containing everything for that app: PVC(s), OCIRepository (if not app-template), HelmRelease, and any extras. Add the file to the directory's `kustomization.yaml`.
 - Most apps use the **bjw-s `app-template`** chart via `chartRef: {kind: OCIRepository, name: app-template, namespace: flux-system}`. Follow an existing service file (e.g. `services/general/vaultwarden.yaml`) for the shape: `controllers` → `containers` → `service` → `route` → `persistence`.
+- **HelmRelease defaults live in the layer Kustomizations** (`patches:` in `bootstrap/core.yaml`, `platform.yaml`, `services-*.yaml`): `maxHistory`, `crds: CreateReplace` on install/upgrade, unlimited install retries, and rollback with 3 retries on upgrade. Don't repeat them per release, and add the same patch to any new layer Kustomization.
 - **Ingress is Gateway API**, not Ingress: app-template `route:` blocks (or standalone HTTPRoutes) with `parentRefs: [{name: external, namespace: gateway}]` and hostnames under `*.${CLUSTER_DOMAIN}`.
 - Every YAML file starts with a `# yaml-language-server: $schema=...` comment (kubernetes-schemas.pages.dev for Flux/k8s kinds, the bjw-s schema for app-template HelmReleases).
 - Image tags are pinned to digests; **Renovate** (`.github/renovate.json5`) manages bumps. Don't hand-edit versions unless asked.

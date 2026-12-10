@@ -13,8 +13,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: external-dns
-  upgrade:
-    crds: CreateReplace
   values:
     podAnnotations:
       # Restart the pod when the adguard-configuration secret changes —

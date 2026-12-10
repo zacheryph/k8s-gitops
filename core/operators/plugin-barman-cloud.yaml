@@ -30,10 +30,6 @@ spec:
   chartRef:
     kind: OCIRepository
     name: plugin-barman-cloud
-  install:
-    crds: CreateReplace
-  upgrade:
-    crds: CreateReplace
   values:
     crds:
       create: true
