@@ -45,8 +45,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: tailscale
-  upgrade:
-    crds: CreateReplace
   valuesFrom:
   - kind: Secret
     name: tailscale-operator-values

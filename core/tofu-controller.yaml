@@ -34,15 +34,20 @@ stringData:
   access_key: ${TOFU_STATE_S3_ACCESS_KEY:=}
   secret_key: ${TOFU_STATE_S3_SECRET_KEY:=}
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/helmrepository_v1.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
 apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
+kind: OCIRepository
 metadata:
   name: tofu-controller
   namespace: tofu-system
 spec:
   interval: 12h
-  url: https://flux-iac.github.io/tofu-controller
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 0.17.0
+  url: oci://ghcr.io/flux-iac/charts/tofu-controller
 ---
 # flux-iac/tofu-controller: reconciles Terraform CRs by running tofu in a
 # per-object runner pod (controller/runner architecture). Runner pods execute
@@ -61,24 +66,9 @@ metadata:
   namespace: tofu-system
 spec:
   interval: 1h
-  timeout: 10m
-  chart:
-    spec:
-      chart: tofu-controller
-      version: 0.17.0
-      sourceRef:
-        kind: HelmRepository
-        name: tofu-controller
-  install:
-    remediation:
-      retries: 3
-  upgrade:
-    # The Terraform CRD ships in the chart's crds/ directory.
-    crds: CreateReplace
-    cleanupOnFail: true
-    remediation:
-      strategy: rollback
-      retries: 3
+  chartRef:
+    kind: OCIRepository
+    name: tofu-controller
   values:
     # Terraform objects are reconciled in any namespace, but their sourceRef
     # (GitRepository/OCIRepository/...) must live in the same namespace:
