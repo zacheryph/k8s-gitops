@@ -1,8 +1,8 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 ---
 # Credentials synced from 1Password (item "openclaw") via External Secrets
 # Operator and the onepassword ClusterSecretStore. The secretKey names are the
 # env var names referenced by the OpenClaw config below.
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -34,6 +34,7 @@ spec:
       remoteRef:
         key: openclaw/gateway_token
 ---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/openclaw.rocks/openclawinstance_v1alpha1.json
 apiVersion: openclaw.rocks/v1alpha1
 kind: OpenClawInstance
 metadata:
