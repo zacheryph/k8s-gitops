@@ -8,7 +8,7 @@ metadata:
     strimzi.io/cluster: kafka-development
 spec:
   partitions: 1
-  replicas: 2
+  replicas: 3
   config:
     retention.ms: -1
     retention.bytes: 1073741824
@@ -23,7 +23,7 @@ metadata:
     strimzi.io/cluster: kafka-development
 spec:
   partitions: 1
-  replicas: 2
+  replicas: 3
   config:
     retention.ms: -1
     retention.bytes: 1073741824
@@ -38,7 +38,7 @@ metadata:
     strimzi.io/cluster: kafka-development
 spec:
   partitions: 1
-  replicas: 2
+  replicas: 3
   config:
     retention.ms: -1
     retention.bytes: 1073741824
@@ -53,7 +53,7 @@ metadata:
     strimzi.io/cluster: kafka-development
 spec:
   partitions: 1
-  replicas: 2
+  replicas: 3
   config:
     retention.ms: -1
     retention.bytes: 1073741824
@@ -68,7 +68,7 @@ metadata:
     strimzi.io/cluster: kafka-development
 spec:
   partitions: 1
-  replicas: 2
+  replicas: 3
   config:
     retention.ms: -1
     retention.bytes: 1073741824
