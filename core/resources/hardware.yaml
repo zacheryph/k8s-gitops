@@ -1,5 +1,5 @@
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/nfd.k8s-sigs.io/nodefeaturerule_v1alpha1.json
+---
 apiVersion: nfd.k8s-sigs.io/v1alpha1
 kind: NodeFeatureRule
 metadata:
@@ -33,6 +33,7 @@ spec:
             matchExpressions:
               xe: {op: Exists}
 ---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/deviceplugin.intel.com/gpudeviceplugin_v1.json
 apiVersion: deviceplugin.intel.com/v1
 kind: GpuDevicePlugin
 metadata:

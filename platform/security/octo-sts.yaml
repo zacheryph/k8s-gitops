@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrolebinding_v1.json
 # Octo STS (github.com/octo-sts/app): a token broker for the GitHub App.
 #
 # Only this pod holds the app's private key. Workloads send it their
@@ -11,7 +12,6 @@
 # key are in octo-sts-github-app (platform/security/octo-sts-github-app.secret.yaml,
 # written by scripts/octo-sts).
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/v1/clusterrolebinding.json
 # Octo STS fetches https://kubernetes.default.svc/.well-known/openid-configuration
 # and the JWKS it names without credentials. k0s turns anonymous auth off, so
 # config/cluster.yaml lets anonymous requests reach those two paths only
@@ -137,9 +137,9 @@ spec:
           - path: /var/run/kube-ca
             readOnly: true
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
 # Paseo may exchange tokens; monitoring may scrape metrics. Both namespace
 # and pod selectors must match for workload access.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/networkpolicy_v1.json
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

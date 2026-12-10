@@ -1,8 +1,8 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 # Paseo runs in its own devbox pod with an independent home.
 # Browser access: https://paseo.${CLUSTER_DOMAIN}, protected by Envoy OIDC
 # and Paseo's daemon password. No public DNS annotation or Tailscale Ingress.
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 apiVersion: v1
 kind: Secret
 type: Opaque
@@ -192,7 +192,7 @@ spec:
         globalMounts:
           - path: /dev/shm
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/v1/networkpolicy.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/networkpolicy_v1.json
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

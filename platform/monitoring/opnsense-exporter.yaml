@@ -1,5 +1,5 @@
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+---
 apiVersion: v1
 kind: Secret
 type: Opaque
@@ -12,7 +12,7 @@ stringData:
   api-key: ${OPNSENSE_API_KEY}
   api-secret: ${OPNSENSE_API_SECRET}
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/deployment.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/apps/deployment_v1.json
 apiVersion: apps/v1
 kind: Deployment
 metadata:
