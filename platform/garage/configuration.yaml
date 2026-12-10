@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/configmap.json
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -28,6 +29,7 @@ data:
     [admin]
     api_bind_addr = "[::]:3903"
 ---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 apiVersion: v1
 kind: Secret
 metadata:

@@ -11,8 +11,8 @@ Installed from `core/tofu-controller.yaml`:
 - Namespace `tofu-system` holds the controller, its runner service account and
   the (optional) S3 state credentials. Terraform objects may live anywhere,
   but see [Runner namespaces](#runner-namespaces) first.
-- Chart `tofu-controller` 0.17.0 from the upstream GitHub Pages
-  `HelmRepository` (the chart is not published to GHCR). Renovate bumps the
+- Chart `tofu-controller` from the upstream OCI registry
+  (`oci://ghcr.io/flux-iac/charts/tofu-controller`). Renovate bumps the
   chart version; the controller and runner images are pinned by the chart's
   `appVersion`, so one chart bump carries both images.
 - `concurrency: 4`, `watchAllNamespaces: true`, `allowCrossNamespaceRefs:

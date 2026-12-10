@@ -1,5 +1,5 @@
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
+---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -23,11 +23,9 @@ spec:
   chartRef:
     kind: OCIRepository
     name: strimzi
-  upgrade:
-    crds: CreateReplace
   values:
     replicas: 1
-    watchNamespaces: [database, api, automation]
+    watchNamespaces: [database, automation]
     tmpDirSizeLimit: 256Mi
     generateNetworkPolicy: false
     resources:

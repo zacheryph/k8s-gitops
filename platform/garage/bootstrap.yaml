@@ -1,5 +1,5 @@
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/configmap.json
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -119,11 +119,11 @@ data:
     print("==> Bootstrap complete.")
 
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/batch/v1/job.json
 # Idempotent bootstrap: layout assignment, bucket creation, key import, permissions.
 # Reads bucket config from garage-bootstrap-config ConfigMap.
 # Reads S3 credentials from garage-s3-keys Secret (managed via scripts/garage-creds).
 # TTL causes Flux to recreate it each reconcile cycle; all operations are safe to re-run.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/batch/job_v1.json
 apiVersion: batch/v1
 kind: Job
 metadata:
