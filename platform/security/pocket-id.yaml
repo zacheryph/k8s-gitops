@@ -25,6 +25,7 @@ spec:
   values:
     controllers:
       main:
+        strategy: Recreate
         type: deployment
         containers:
           app:

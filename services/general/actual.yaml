@@ -34,6 +34,7 @@ spec:
   values:
     controllers:
       actual:
+        strategy: Recreate
         pod:
           securityContext:
             runAsUser: 2000

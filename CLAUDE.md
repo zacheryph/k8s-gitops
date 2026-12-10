@@ -60,6 +60,7 @@ All layers decrypt with SOPS (`sops-gpg` secret) and run `postBuild.substituteFr
 - Image tags are pinned to digests; **Renovate** (`.github/renovate.json5`) manages bumps. Don't hand-edit versions unless asked.
 - Commit messages are conventional commits scoped to the area: `feat(core): ...`, `fix(frigate): ...`, `chore(deps): ...`.
 - **Backups** (`docs/backups.md`): every Longhorn PVC is backed up to B2 by default. Regenerable data (metrics, logs, caches, dev data) should opt out with the labels `recurring-job.longhorn.io/source: enabled` + `recurring-job-group.longhorn.io/no-backup: enabled`. NFS (NAS) data is never backed up by the cluster.
+- Single-replica apps on a ReadWriteOnce volume set `strategy: Recreate` so the new pod isn't stuck behind the old pod's attachment.
 - Postgres roles/databases are created manually (not GitOps) — see `platform/database/README.md` for the SQL.
 - `images/<name>/` holds Dockerfiles for images built in this repo (like `controllers/`, each has a workflow in `.github/workflows/` that pushes to GHCR and opens a digest-bump PR). Tool versions are `ARG`s with `# renovate:` comments.
 - `config/ubuntu/` is host-level OS config (sysctl, kernel modules) applied to nodes via `config/ubuntu/apply.sh`, outside Kubernetes.

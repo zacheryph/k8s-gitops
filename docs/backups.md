@@ -58,13 +58,15 @@ metadata:
     recurring-job-group.longhorn.io/no-backup: enabled
 ```
 
-Currently opted out, via each operator's PVC template:
+Currently opted out, via each operator's PVC template (or the PVC itself):
 
 | PVC | Set in |
 |---|---|
 | `database/data-kafka-development-broker-*` | `KafkaNodePool.spec.template.persistentVolumeClaim` |
 | `monitoring/prometheus-…-db-…` | `prometheus-stack.yaml` `volumeClaimTemplate` |
 | `monitoring/storage-loki-0` | `loki.yaml` `singleBinary.persistence.labels` |
+| `database/postgresql-18-*` | `postgresql-18.yaml` `inheritedMetadata` (Barman backs these up instead) |
+| `development/paseo-home` | `paseo.yaml` PVC labels (dev workspace, regenerable) |
 
 StatefulSet templates don't relabel PVCs that already exist, so the cutover
 labels them once by hand (below).
@@ -180,7 +182,7 @@ done
 # Longhorn can reach B2
 kubectl -n longhorn-system get backuptarget default   # AVAILABLE=true
 
-# Each volume's group (no-backup on the 5 opted-out PVCs, default elsewhere)
+# Each volume's group (no-backup on the opted-out PVCs above, default elsewhere)
 kubectl -n longhorn-system get volumes.longhorn.io -o json | jq -r \
   '.items[] | [.status.kubernetesStatus.namespace + "/" + .status.kubernetesStatus.pvcName,
    ([.metadata.labels // {} | keys[] | select(startswith("recurring-job"))] | join(","))] | @tsv'
