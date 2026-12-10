@@ -58,6 +58,7 @@ All layers decrypt with SOPS (`sops-gpg` secret) and run `postBuild.substituteFr
 - **Ingress is Gateway API**, not Ingress: app-template `route:` blocks (or standalone HTTPRoutes) with `parentRefs: [{name: external, namespace: gateway}]` and hostnames under `*.${CLUSTER_DOMAIN}`.
 - Every YAML file starts with a `# yaml-language-server: $schema=...` comment (kubernetes-schemas.pages.dev for Flux/k8s kinds, the bjw-s schema for app-template HelmReleases).
 - Image tags are pinned to digests; **Renovate** (`.github/renovate.json5`) manages bumps. Don't hand-edit versions unless asked.
+- Don't write version numbers into comments; they drift (the pin itself is the source of truth).
 - Commit messages are conventional commits scoped to the area: `feat(core): ...`, `fix(frigate): ...`, `chore(deps): ...`.
 - **Backups** (`docs/backups.md`): every Longhorn PVC is backed up to B2 by default. Regenerable data (metrics, logs, caches, dev data) should opt out with the labels `recurring-job.longhorn.io/source: enabled` + `recurring-job-group.longhorn.io/no-backup: enabled`. NFS (NAS) data is never backed up by the cluster.
 - Postgres roles/databases are created manually (not GitOps) — see `platform/database/README.md` for the SQL.

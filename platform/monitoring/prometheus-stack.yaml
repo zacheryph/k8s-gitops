@@ -144,8 +144,8 @@ spec:
     kubeStateMetrics:
       enabled: true
       # NOTE: do NOT try to override livenessProbe.httpGet.path here. The
-      # kube-state-metrics subchart (v7.4.0, shipped with kube-prometheus-stack
-      # 86.2.2) hardcodes the liveness probe path as a string literal in
+      # kube-state-metrics subchart hardcodes the liveness probe path as a
+      # string literal in
       # `charts/kube-state-metrics/templates/deployment.yaml`:
       #
       #   livenessProbe:
@@ -162,9 +162,8 @@ spec:
       #
       # The actual fix is a Flux `postRenderers` kustomize patch (see
       # `spec.postRenderers` above) that replaces the path in the rendered
-      # Deployment manifest. PR #3339 added the values-level override on
-      # 2026-06-12; the rendered Deployment was never actually changed, the
-      # pod was never rolled, and the noise continued.
+      # Deployment manifest. A values-level override was tried first; the
+      # rendered Deployment never changed and the noise continued.
       #
       # Root cause of the underlying problem: kube-state-metrics's `/livez`
       # handler calls `cli.HealthzCheck()` on its in-cluster apiserver client
@@ -180,7 +179,7 @@ spec:
       # only fails if the HTTP server itself is wedged) — which is what
       # the postRender patch above does.
     # Longhorn backup freshness read straight from the Volume objects
-    # (Longhorn 1.10 has no last-backup-time metric); used by
+    # (Longhorn exposes no last-backup-time metric); used by
     # backup-rules.yaml. RFC3339 timestamps in gauge paths are exported as
     # unix seconds.
     kube-state-metrics:
