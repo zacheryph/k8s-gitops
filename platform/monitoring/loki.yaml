@@ -19,6 +19,13 @@ spec:
         type: filesystem
       limits_config:
         retention_period: 14d
+      # retention_period is only enforced by the compactor; without this the
+      # filesystem store never deletes anything and the PVC fills up. Loki has
+      # no size-based retention, so the window is time-based and the PVC is
+      # sized for it (KubePersistentVolumeFillingUp covers the headroom).
+      compactor:
+        retention_enabled: true
+        delete_request_store: filesystem
       ruler_config:
         alertmanager_url: http://kube-prometheus-stack-alertmanager:9093
       schemaConfig:

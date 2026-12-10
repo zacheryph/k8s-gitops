@@ -27,6 +27,7 @@ spec:
         feature.node.kubernetes.io/zwave: "true"
     controllers:
       app:
+        strategy: Recreate
         containers:
           app:
             image:

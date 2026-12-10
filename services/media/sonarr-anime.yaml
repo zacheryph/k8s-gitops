@@ -37,6 +37,7 @@ spec:
   values:
     controllers:
       app:
+        strategy: Recreate
         pod:
           securityContext:
             runAsUser: 568

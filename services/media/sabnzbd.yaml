@@ -44,6 +44,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
     controllers:
       app:
+        strategy: Recreate
         containers:
           app:
             image:

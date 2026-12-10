@@ -29,6 +29,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: paseo-home
   namespace: development
+  # Dev workspace data (checkouts, caches): opt out of Longhorn backups (see
+  # docs/backups.md).
+  labels:
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
