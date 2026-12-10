@@ -45,7 +45,6 @@ spec:
   # field overrides `tag` entirely, so it must stay unset.
   image:
     repository: ghcr.io/openclaw/openclaw
-    # Pinned back to 2026.12.1: 2026.12.2/2026.12.3 stall on startup (agent DB preparation) and fail probes on the cluster. Revert to a newer pin only after the upgrade is tested.
     tag: "2026.12.7@sha256:130ce30aa55de9bd93d766fdfe6a11fc551515c5fd138a1cf2812f668e374cb0"
   envFrom:
     - secretRef:
@@ -53,7 +52,7 @@ spec:
   # Root cause: the openclaw-data PVC root is owned by root, and the pod's
   # fsGroup (1000) only changes its group and sets the group-write bit. As uid
   # 1000 the init container cannot chmod the root (EPERM), so the state root
-  # stays group-writable. OpenClaw 2026.12.2 refuses group/other-writable state
+  # stays group-writable. OpenClaw refuses group/other-writable state
   # dirs: it exits 78 for temp/state dirs and drops its log file ("log directory
   # unavailable"). This init container therefore runs as root, only to chown the
   # state dirs to 1000:1000 and strip go-w from them before the app starts. It

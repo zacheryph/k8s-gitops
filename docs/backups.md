@@ -83,7 +83,7 @@ values, so it applies while the Longhorn HelmRelease is suspended.
 | `LonghornVolumeBackupStale` | a non-opted-out volume has no completed backup in 36h, or ever |
 | `LonghornBackupFailed` | a Longhorn backup is in `Error` |
 
-Longhorn 1.10 exports no "last backup time" metric, so freshness comes from
+Longhorn exports no "last backup time" metric, so freshness comes from
 kube-state-metrics reading `Volume.status.lastBackupAt` (custom resource
 state in `prometheus-stack.yaml`).
 

@@ -93,7 +93,6 @@ rules:
 - apiGroups:
   - gateway.networking.k8s.io
   - gateway.envoyproxy.io
-  - traefik.io
   resources:
   - '*'
   verbs:
@@ -135,21 +134,14 @@ rules:
 - apiGroups:
   - external-secrets.io
   - generators.external-secrets.io
-  - kyverno.io
-  - policies.kyverno.io
-  - reports.kyverno.io
-  - wgpolicyk8s.io
   - monitoring.coreos.com
-  resources:
-  - '*'
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - pkg.crossplane.io
-  - apiextensions.crossplane.io
-  - kubernetes.crossplane.io
+  - grafana.integreatly.org
+  - metallb.io
+  - nfd.k8s-sigs.io
+  - deviceplugin.intel.com
+  - infra.contrib.fluxcd.io
+  - tailscale.com
+  - openclaw.rocks
   resources:
   - '*'
   verbs:

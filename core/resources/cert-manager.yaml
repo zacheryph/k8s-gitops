@@ -13,7 +13,6 @@ stringData:
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  namespace: cert-manager
   name: letsencrypt-staging
 spec:
   acme:
@@ -33,7 +32,6 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  namespace: cert-manager
   name: letsencrypt
 spec:
   acme:
