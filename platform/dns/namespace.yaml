@@ -5,3 +5,5 @@ metadata:
   name: dns
   labels:
     app.kubernetes.io/part-of: dns
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled

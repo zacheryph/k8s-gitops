@@ -29,6 +29,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: paseo-home
   namespace: development
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:

@@ -4,6 +4,8 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: tofu-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 #

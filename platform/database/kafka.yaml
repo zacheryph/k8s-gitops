@@ -6,6 +6,8 @@ metadata:
   name: broker
   labels:
     strimzi.io/cluster: kafka-development
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   replicas: 3
   roles:
@@ -29,6 +31,7 @@ kind: Kafka
 metadata:
   name: kafka-development
   annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
     strimzi.io/node-pools: enabled
     strimzi.io/kraft: enabled
 spec:

@@ -4,6 +4,8 @@ apiVersion: dragonflydb.io/v1alpha1
 kind: Dragonfly
 metadata:
   name: dragonfly
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   image: ghcr.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
   replicas: 1
