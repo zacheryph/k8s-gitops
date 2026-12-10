@@ -61,7 +61,7 @@ spec:
   # Remove once the upstream image accepts fsGroup-writable state dirs.
   initContainers:
     - name: fix-state-perms
-      image: docker.io/library/nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+      image: docker.io/library/nginx:1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
       command:
         - sh
         - -c
@@ -191,7 +191,7 @@ spec:
   gateway:
     image:
       repository: docker.io/library/nginx
-      tag: "1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae"
+      tag: "1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb"
   security:
     networkPolicy:
       # No same-namespace ingress to the gateway/canvas ports; the Slack path
