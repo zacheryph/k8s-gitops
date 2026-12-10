@@ -128,8 +128,17 @@ spec:
       enabled: true
     kubeDns:
       enabled: false
+    # k0s runs etcd inside the controller process, not as a Pod, so the
+    # chart's pod-selector Service would have no endpoints. Point it at the
+    # controllers instead. The chart defaults (port 2381, scheme http) match
+    # the plaintext `listen-metrics-urls` listener set in config/cluster.yaml,
+    # so no client certificates are needed.
     kubeEtcd:
       enabled: true
+      endpoints:
+        - 10.72.13.11  # k0s-inwin-01
+        - 10.72.13.12  # k0s-inwin-02
+        - 10.72.13.13  # k0s-inwin-03
     kubeProxy:
       enabled: true
     kubeStateMetrics:
