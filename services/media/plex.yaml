@@ -44,6 +44,7 @@ spec:
                   app.kubernetes.io/instance: frigate
     controllers:
       plex:
+        strategy: Recreate
         containers:
           app:
             image:

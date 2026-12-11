@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrole_v1.json
 # Shared diagnostic access; excludes core Secrets and nodes/proxy.
 # Pod logs and custom resources may still contain sensitive information.
 ---
@@ -92,7 +93,6 @@ rules:
 - apiGroups:
   - gateway.networking.k8s.io
   - gateway.envoyproxy.io
-  - traefik.io
   resources:
   - '*'
   verbs:
@@ -134,21 +134,14 @@ rules:
 - apiGroups:
   - external-secrets.io
   - generators.external-secrets.io
-  - kyverno.io
-  - policies.kyverno.io
-  - reports.kyverno.io
-  - wgpolicyk8s.io
   - monitoring.coreos.com
-  resources:
-  - '*'
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - pkg.crossplane.io
-  - apiextensions.crossplane.io
-  - kubernetes.crossplane.io
+  - grafana.integreatly.org
+  - metallb.io
+  - nfd.k8s-sigs.io
+  - deviceplugin.intel.com
+  - infra.contrib.fluxcd.io
+  - tailscale.com
+  - openclaw.rocks
   resources:
   - '*'
   verbs:
@@ -156,6 +149,7 @@ rules:
   - list
   - watch
 ---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrolebinding_v1.json
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

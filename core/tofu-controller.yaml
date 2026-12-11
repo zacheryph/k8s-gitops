@@ -7,8 +7,6 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-#
 # S3 credentials for Terraform state kept in garage. Consumed by a Terraform
 # object's spec.backendConfigsFrom (see docs/tofu-controller.md); tofu-controller
 # itself does not need this Secret — without it, state falls back to the
@@ -25,6 +23,7 @@ metadata:
 #   scripts/cluster-secrets set TOFU_STATE_S3_SECRET_KEY
 #
 # Key names are the OpenTofu s3 backend's `access_key` / `secret_key`.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
 apiVersion: v1
 kind: Secret
 metadata:
@@ -45,8 +44,6 @@ spec:
   interval: 12h
   url: https://flux-iac.github.io/tofu-controller
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
-#
 # flux-iac/tofu-controller: reconciles Terraform CRs by running tofu in a
 # per-object runner pod (controller/runner architecture). Runner pods execute
 # arbitrary Terraform, so their RBAC is scoped to namespaces listed in
@@ -56,6 +53,7 @@ spec:
 #
 # Controller and runner images come from the chart's appVersion, so a chart
 # bump (Renovate) carries both images with it. See docs/tofu-controller.md.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
