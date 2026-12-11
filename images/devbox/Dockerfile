@@ -53,7 +53,7 @@ RUN curl -fsSL "https://dl.google.com/go/go${GO_VERSION}.linux-${TARGETARCH:-amd
 
 # uv (Python toolchains and tools)
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.13
+ARG UV_VERSION=0.13.14
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
  && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${a}-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 \
@@ -69,7 +69,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
 
 # GitHub CLI
 # renovate: datasource=github-releases depName=cli/cli
-ARG GH_VERSION=2.106.1
+ARG GH_VERSION=2.107.0
 RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH:-amd64}.tar.gz" \
     | tar -xz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' '*/share/man' \
  && mkdir -p /usr/local/libexec \
@@ -82,7 +82,7 @@ ARG KUBECTL_VERSION=1.37.4
 # renovate: datasource=github-releases depName=helm/helm
 ARG HELM_VERSION=4.3.3
 # renovate: datasource=github-releases depName=fluxcd/flux2
-ARG FLUX_VERSION=2.10.1
+ARG FLUX_VERSION=2.10.2
 # renovate: datasource=github-releases depName=getsops/sops
 ARG SOPS_VERSION=3.13.3
 # renovate: datasource=github-releases depName=mikefarah/yq
@@ -101,15 +101,15 @@ RUN arch="${TARGETARCH:-amd64}" \
 # bb, Paseo and the agent CLIs they drive. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=bb-app
-ARG BB_VERSION=0.51.0
+ARG BB_VERSION=0.52.0
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.20.3
+ARG PASEO_VERSION=0.21.1
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.9.0
+ARG PI_VERSION=1.9.1
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.337
+ARG CLAUDE_CODE_VERSION=2.1.341
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION=0.175.0
+ARG CODEX_VERSION=0.177.1
 # npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
       --allow-scripts=better-sqlite3,esbuild,msgpackr-extract,node-pty \
