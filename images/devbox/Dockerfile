@@ -105,7 +105,7 @@ ARG BB_VERSION=0.52.0
 # renovate: datasource=npm depName=@getpaseo/cli
 ARG PASEO_VERSION=0.21.1
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.9.1
+ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
 ARG CLAUDE_CODE_VERSION=2.1.341
 # renovate: datasource=npm depName=@openai/codex
