@@ -112,6 +112,12 @@ spec:
         endpoints:
           - port: metrics
     persistence:
+      cache:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 128Mi
+        globalMounts:
+          - path: /app/cache
       config:
         existingClaim: pocket-id
         globalMounts:
