@@ -5,6 +5,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: sabnzbd-config
   namespace: media
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:

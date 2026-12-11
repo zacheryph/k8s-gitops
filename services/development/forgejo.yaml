@@ -20,6 +20,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: forgejo-data
   namespace: development
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: longhorn

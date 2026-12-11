@@ -4,6 +4,8 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: tofu-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 # S3 credentials for Terraform state kept in garage. Consumed by a Terraform
 # object's spec.backendConfigsFrom (see docs/tofu-controller.md); tofu-controller
