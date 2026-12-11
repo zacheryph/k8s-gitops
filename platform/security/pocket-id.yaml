@@ -38,7 +38,7 @@ spec:
               ALLOW_USER_SIGNUPS: "disabled"
               ANALYTICS_DISABLED: "true"
               APP_URL: "${OIDC_ISSUER_URL}"
-              DB_CONNECTION_STRING: /config/pocket-id.db
+              DB_CONNECTION_STRING: /config
               EMAILS_VERIFIED: "true"
               EMAIL_LOGIN_NOTIFICATION_ENABLED: "true"
               GEOLITE_DB_PATH: /data/GeoLite2-City.mmdb
@@ -80,7 +80,7 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
-                drop: [ "ALL" ]
+                drop: ["ALL"]
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
