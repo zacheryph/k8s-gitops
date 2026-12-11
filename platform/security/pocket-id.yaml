@@ -39,7 +39,7 @@ spec:
               ANALYTICS_DISABLED: "true"
               APP_URL: "${OIDC_ISSUER_URL}"
               DB_CONNECTION_STRING: /config
-              EMAILS_VERIFIED: "true"
+              EMAIL_VERIFICATION: "required"
               EMAIL_LOGIN_NOTIFICATION_ENABLED: "true"
               GEOLITE_DB_PATH: /data/GeoLite2-City.mmdb
               MAXMIND_LICENSE_KEY: "${MAXMIND_LICENSE_KEY}"
@@ -50,7 +50,7 @@ spec:
               OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
               OTEL_EXPORTER_PROMETHEUS_PORT: &metrics 9464
               OTEL_METRICS_EXPORTER: prometheus
-              SMTP_FROM: "PocketID <pocket-id@${CLUSTER_DOMAIN}>"
+              SMTP_FROM: "pocket-id@${CLUSTER_DOMAIN}"
               SMTP_HOST: "${SMTP_HOSTNAME}"
               SMTP_PORT: "${SMTP_PORT}"
               SMTP_USER: "${SMTP_USERNAME}"
