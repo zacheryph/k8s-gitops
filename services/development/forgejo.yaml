@@ -42,7 +42,7 @@ spec:
     image:
       registry: code.forgejo.org
       repository: forgejo/forgejo
-      tag: 17.0.2-rootless
+      tag: 17.0.3-rootless@sha256:e35dcbe7539384afe5e90c42bb2a59c03763cfd971c0e4c46691638fc9415bcd
 
     valkey-cluster:
       enabled: false
