@@ -10,7 +10,7 @@ metadata:
 spec:
   path: ./platform
   dependsOn:
-  - name: core
+  - name: cluster-secrets
   - name: cert-manager-issuers
   - name: metallb-config
   - name: repositories

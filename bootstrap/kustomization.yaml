@@ -5,7 +5,8 @@ kind: Kustomization
 resources:
 - flux-system
 - service-retirement.yaml
-- core.yaml
+- cluster-secrets.yaml
+- tailscale.yaml
 - cert-manager.yaml
 - cert-manager-issuers.yaml
 - hardware.yaml
@@ -60,3 +61,13 @@ patches:
         substituteFrom:
         - kind: Secret
           name: cluster-secrets
+# The Kustomization that creates the Secret can also reconcile on a new cluster.
+- target:
+    group: kustomize.toolkit.fluxcd.io
+    version: v1
+    kind: Kustomization
+    name: cluster-secrets
+  patch: |-
+    - op: add
+      path: /spec/postBuild/substituteFrom/0/optional
+      value: true

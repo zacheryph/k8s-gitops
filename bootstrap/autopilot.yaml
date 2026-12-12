@@ -8,9 +8,8 @@ metadata:
   labels:
     gitops.routine.sh/layer-defaults: enabled
 spec:
-  # core owns cluster-secrets, which the shared Flux defaults use.
   dependsOn:
-  - name: core
+  - name: cluster-secrets
   path: ./core/autopilot
   wait: true
   timeout: 5m

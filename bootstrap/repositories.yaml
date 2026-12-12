@@ -9,7 +9,7 @@ metadata:
     gitops.routine.sh/layer-defaults: enabled
 spec:
   dependsOn:
-  - name: core
+  - name: cluster-secrets
   path: ./core/repositories
   wait: true
   timeout: 5m
