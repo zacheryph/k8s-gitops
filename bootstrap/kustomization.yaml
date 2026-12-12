@@ -20,6 +20,11 @@ resources:
 - reloader.yaml
 - snapshot-controller.yaml
 - tofu-controller.yaml
+- repositories.yaml
+- operators-namespace.yaml
+- operators-database.yaml
+- operators-observability.yaml
+- metacontroller.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml
