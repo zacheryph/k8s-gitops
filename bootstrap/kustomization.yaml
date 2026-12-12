@@ -36,6 +36,8 @@ resources:
 - prometheus-stack.yaml
 - loki.yaml
 - alloy.yaml
+- grafana.yaml
+- metrics-exporters.yaml
 - database-namespace.yaml
 - postgresql.yaml
 - kafka.yaml

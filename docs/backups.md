@@ -76,7 +76,7 @@ values, so it applies while the Longhorn HelmRelease is suspended.
 
 ## Monitoring
 
-`platform/monitoring/backup-rules.yaml`:
+`platform/monitoring/prometheus-stack/backup-rules.yaml`:
 
 | Alert | Fires when |
 |---|---|

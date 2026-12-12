@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: grafana
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/monitoring/grafana
+  dependsOn:
+  - name: cluster-secrets
+  - name: operators-observability
+  - name: prometheus-stack
+  - name: security
+  timeout: 5m
+  healthChecks:
+  - apiVersion: grafana.integreatly.org/v1beta1
+    kind: Grafana
+    namespace: monitoring
+    name: grafana
+  healthCheckExprs:
+  - apiVersion: grafana.integreatly.org/v1beta1
+    kind: Grafana
+    current: >-
+      has(status.conditions) &&
+      status.conditions.exists(c, c.type == 'GrafanaReady' && c.status == 'True' &&
+        has(c.observedGeneration) && c.observedGeneration == metadata.generation)
