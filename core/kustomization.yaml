@@ -8,7 +8,6 @@ resources:
 - operators
 - repositories
 - external-snapshotter.yaml
-- hardware.yaml
 - k8tz.yaml
 - longhorn.yaml
 - longhorn-backup.yaml

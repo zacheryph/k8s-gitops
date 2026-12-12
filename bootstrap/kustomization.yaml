@@ -8,7 +8,8 @@ resources:
 - core.yaml
 - cert-manager.yaml
 - cert-manager-issuers.yaml
-- core-resources.yaml
+- hardware.yaml
+- hardware-config.yaml
 - external-secrets.yaml
 - external-secrets-stores.yaml
 - metallb.yaml
