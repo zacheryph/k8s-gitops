@@ -11,3 +11,4 @@ spec:
   path: ./services/media
   dependsOn:
   - name: platform
+  - name: hardware-config

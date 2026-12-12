@@ -12,3 +12,4 @@ spec:
   dependsOn:
   - name: platform
   - name: external-secrets-stores
+  - name: hardware-config

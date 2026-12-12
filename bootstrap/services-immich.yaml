@@ -11,3 +11,4 @@ spec:
   path: ./services/immich
   dependsOn:
   - name: platform
+  - name: hardware-config
