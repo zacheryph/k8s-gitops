@@ -9,7 +9,7 @@ metadata:
     gitops.routine.sh/layer-defaults: enabled
 spec:
   dependsOn:
-  - name: platform
+  - name: security
   - name: longhorn
   path: ./core/longhorn-ui
   wait: true

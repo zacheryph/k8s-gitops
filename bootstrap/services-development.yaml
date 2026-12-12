@@ -12,3 +12,4 @@ spec:
   dependsOn:
   - name: platform
   - name: postgresql
+  - name: security
