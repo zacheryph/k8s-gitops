@@ -9,3 +9,5 @@ resources:
   - gateway
   - monitoring
   - security
+components:
+- ../components/helmrelease-defaults

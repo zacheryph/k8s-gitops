@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- flux-system
+- service-retirement.yaml
+- core.yaml
+- core-resources.yaml
+- platform.yaml
+- services-automation.yaml
+- services-development.yaml
+- services-general.yaml
+- services-immich.yaml
+- services-media.yaml
+patches:
+- target:
+    group: kustomize.toolkit.fluxcd.io
+    version: v1
+    kind: Kustomization
+    labelSelector: gitops.routine.sh/layer-defaults=enabled
+  patch: |-
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: layer-defaults
+    spec:
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      interval: 10m0s
+      retryInterval: 2m
+      prune: false
+      decryption:
+        provider: sops
+        secretRef:
+          name: sops-gpg
+      postBuild:
+        substituteFrom:
+        - kind: Secret
+          name: cluster-secrets

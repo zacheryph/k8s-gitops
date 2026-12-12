@@ -10,3 +10,5 @@ resources:
 - forgejo-runner-repo.yaml
 - paseo.yaml
 - agent-cluster-reader.yaml
+components:
+- ../../components/helmrelease-defaults

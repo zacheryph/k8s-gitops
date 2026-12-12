@@ -5,21 +5,9 @@ kind: Kustomization
 metadata:
   name: core-resources
   namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
 spec:
-  sourceRef:
-    kind: GitRepository
-    name: flux-system
   dependsOn:
   - name: core
   path: ./core/resources
-  interval: 10m0s
-  retryInterval: 2m
-  prune: false
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-gpg
-  postBuild:
-    substituteFrom:
-    - kind: Secret
-      name: cluster-secrets

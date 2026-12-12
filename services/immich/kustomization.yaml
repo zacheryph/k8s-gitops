@@ -9,3 +9,5 @@ resources:
 - environment.yaml
 - photos-pool.yaml
 - release.yaml
+components:
+- ../../components/helmrelease-defaults

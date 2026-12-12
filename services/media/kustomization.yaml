@@ -11,3 +11,5 @@ resources:
 - sabnzbd.yaml
 - sonarr.yaml
 - sonarr-anime.yaml
+components:
+- ../../components/helmrelease-defaults
