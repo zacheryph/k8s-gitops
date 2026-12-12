@@ -36,6 +36,7 @@ resources:
 - prometheus-stack.yaml
 - database-namespace.yaml
 - postgresql.yaml
+- security.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml
