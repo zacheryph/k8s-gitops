@@ -29,7 +29,7 @@ state; it is optional — without it the controller falls back to its default
 Kubernetes backend.
 
 ```sh
-flux reconcile kustomization core --with-source
+flux reconcile kustomization tofu-controller --with-source
 flux get helmreleases -n tofu-system
 kubectl -n tofu-system get pods
 kubectl get crd terraforms.infra.contrib.fluxcd.io
@@ -122,13 +122,14 @@ scripts/garage-creds show tofu | yq '.S3_TOFU_SECRET_KEY' \
 
 # 3. commit both SOPS files, push, then let garage import the key
 git add config/secrets.yaml platform/garage/s3-keys.yaml
-flux reconcile kustomization platform --with-source   # garage-bootstrap Job imports the key
-flux reconcile kustomization core --with-source      # re-applies the Secret with real values
+flux reconcile kustomization cluster-secrets --with-source
+flux reconcile kustomization garage           # garage-bootstrap Job imports the key
+flux reconcile kustomization tofu-controller  # applies the tofu-state-s3-credentials Secret
 ```
 
 The bootstrap Job only imports keys when it runs, and a completed Job cannot
 be re-run. If it is still present (`kubectl -n garage get job
-garage-bootstrap`), delete it before reconciling `platform`; Flux recreates it
+garage-bootstrap`), delete it before reconciling `garage`. Flux recreates it
 after its one-hour TTL otherwise.
 
 Check it:

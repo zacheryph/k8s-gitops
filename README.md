@@ -5,27 +5,27 @@ Flux v2 GitOps state for a 3-node k0s homelab cluster. GitHub Actions validates 
 ## Architecture
 
 ```
-bootstrap/          Flux bootstrapping + one Kustomization per layer
+bootstrap/          Flux bootstrap and the reconciliation dependency graph
 ├── flux-system/    Flux controllers + GitRepository pointing at this repo
-├── core.yaml       → core/
-├── platform.yaml   → platform/  (dependsOn: core)
-└── services-*.yaml → services/  (dependsOn: platform)
+├── kustomization.yaml  Registers child scopes and applies shared defaults
+├── <component>.yaml   → component directory under core/ or platform/
+└── services-*.yaml    → one directory per service group under services/
 ```
 
-**Layers apply in order with explicit `dependsOn` chains:**
+`dependsOn` connects each scope to the components it uses. For example, `gateway` waits for `envoy-gateway`, and `gateway-observability` waits for `gateway`, `grafana`, and `prometheus-stack`.
 
 1. **`core/`** — Cluster infrastructure: cert-manager, Longhorn (storage), MetalLB (load balancing), k8tz, reloader, external-snapshotter, plus operators (CloudNativePG, Dragonfly, Grafana operator, Strimzi Kafka) and a read-only ServiceAccount for cluster introspection.
 
 2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Alloy monitoring stack, Pocket ID (OIDC), ExternalDNS (AdGuard Home + Cloudflare).
 
-3. **`services/<group>/`** — Application workloads, one Flux Kustomization per group:
-   - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS, Hermes Agent, Signal CLI
-   - `development/` — Forgejo (self-hosted Git)
+3. **`services/<group>/`** — One Flux Kustomization per group. All five groups rely on `cluster-secrets`, `gateway`, and `repositories`. Each lists its additional dependencies in `bootstrap/services-*.yaml`.
+   - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS, OpenClaw
+   - `development/` — Forgejo and Paseo
    - `general/` — Vaultwarden, Actual Budget
    - `immich/` — Immich photo management
    - `media/` — Plex, Sonarr, Radarr, SABnzbd
 
-Shared layers use `prune: false` — deleting a file from git does **not** delete the resource from the cluster. The root `flux-system` scope uses pruning. The final [service retirement cleanup](docs/service-retirement.md) removes the temporary scopes using their live deletion policies and deletes the untracked Purko namespace with a one-time Job in `bootstrap/service-retirement.yaml`. Retained CRDs, storage, and credentials need the documented inventory checks.
+Component and service scopes inherit `prune: false`, so their resources are retained when removed from Git. The root `flux-system` Kustomization prunes removed bootstrap objects, including child Kustomizations.
 
 ## Secrets
 
@@ -64,9 +64,11 @@ To move an app to a smaller Longhorn PVC while updating its GitOps declaration,
 use [`scripts/downsize-volume`](scripts/downsize-volume) and follow the
 [volume downsizing runbook](docs/volume-downsize.md).
 
+The cleanup for Crossplane, Purko, ZeroClaw, Mattermost, and ErsatzTV is documented in the [service retirement record](docs/service-retirement.md).
+
 ```sh
-# Validate a kustomize layer renders
-kubectl kustomize core/
+# Validate a component renders
+kubectl kustomize core/cert-manager/
 
 # Force Flux to reconcile immediately
 flux reconcile kustomization <name> --with-source

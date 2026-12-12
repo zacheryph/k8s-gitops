@@ -10,6 +10,9 @@ metadata:
 spec:
   path: ./services/immich
   dependsOn:
-  - name: platform
-  - name: postgresql
+  - name: cluster-secrets
+  - name: gateway
   - name: hardware-config
+  - name: operators-database
+  - name: postgresql
+  - name: repositories
