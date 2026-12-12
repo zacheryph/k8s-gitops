@@ -9,3 +9,5 @@ resources:
 - oidc-policy-controller.yaml
 - octo-sts.yaml
 - octo-sts-github-app.secret.yaml
+components:
+- ../../components/helmrelease-defaults

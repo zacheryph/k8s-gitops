@@ -6,6 +6,5 @@ resources:
   - database
   - gateway/observability
   - monitoring
-  - security
 components:
 - ../components/helmrelease-defaults

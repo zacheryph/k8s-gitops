@@ -12,6 +12,7 @@ spec:
   dependsOn:
   - name: platform
   - name: postgresql
+  - name: security
   - name: external-secrets-stores
   - name: hardware-config
   - name: openclaw-operator
