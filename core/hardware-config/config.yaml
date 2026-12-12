@@ -39,7 +39,7 @@ kind: GpuDevicePlugin
 metadata:
   name: gpu-device-plugin-gpu
 spec:
-  image: intel/intel-gpu-plugin:0.37.3
+  image: intel/intel-gpu-plugin:0.37.3@sha256:020e26fc01a9f22431af8e51b97506767a32f7e50599057546611d8399a0b28b
   sharedDevNum: 10
   logLevel: 2
   enableMonitoring: true
