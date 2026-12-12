@@ -7,6 +7,12 @@
 # of `gh repo …`, a repos/OWNER/REPO path given to `gh api`, the current
 # checkout's origin remote (else its first remote), $OCTO_STS_DEFAULT_OWNER.
 # When none of those is covered by a trust policy, gh uses its own login.
+#
+# Other `gh api` calls name no repository, so the checkout is only a guess at
+# what they reach; they keep gh's own login. The exceptions are `gh api
+# graphql` and `gh api rate_limit` when gh has no github.com login: GraphQL
+# refuses unauthenticated requests and unauthenticated REST shares the
+# address's rate limit, so those two take the checkout/default-owner token.
 REAL=/usr/local/libexec/gh
 
 # OWNER/REPO from OWNER/REPO, github.com/OWNER/REPO or a github.com git URL.
@@ -24,8 +30,34 @@ normalize() {
   echo "$r"
 }
 
+# The endpoint argument of `gh api`, without a leading slash or query string.
+api_endpoint() {
+  local a skip=""
+  for a in "$@"; do
+    if [ -n "$skip" ]; then
+      skip=""
+      continue
+    fi
+    case $a in
+      -f | -F | -H | -X | -q | -t | -p | --field | --raw-field | --header | --method | \
+        --jq | --template | --input | --cache | --preview | --hostname) skip=1 ;;
+      -*) ;;
+      *)
+        a=${a#/}
+        echo "${a%%\?*}"
+        return
+        ;;
+    esac
+  done
+}
+
+# Whether gh has a github.com login of its own (never prints it).
+personal_login() {
+  "$REAL" auth token --hostname github.com >/dev/null 2>&1
+}
+
 target() {
-  local a prev="" url remote
+  local a prev="" url remote placeholder
   for a in "$@"; do
     [ "$a" = -- ] && break
     case $prev in -R | --repo) normalize "$a"; return ;; esac
@@ -42,16 +74,22 @@ target() {
   case ${1:-} in
     api)
       for a in "${@:2}"; do
-        # {owner}/{repo} placeholders fall through to the checkout's remote.
         if [[ $a =~ ^/?repos/([^/{}]+)/([^/?{}]+) ]]; then
           echo "${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
           return
         fi
       done
+      # {owner}/{repo} placeholders fall through to the checkout's remote.
+      placeholder=""
       for a in "${@:2}"; do
-        [[ $a == *'{owner}'* || $a == *'{repo}'* ]] && break
+        [[ $a == *'{owner}'* || $a == *'{repo}'* ]] && placeholder=1
       done
-      [[ ${a:-} == *'{owner}'* || ${a:-} == *'{repo}'* ]] || return 1
+      if [ -z "$placeholder" ]; then
+        case $(api_endpoint "${@:2}") in
+          graphql | rate_limit) personal_login && return 1 ;;
+          *) return 1 ;;
+        esac
+      fi
       ;;
     pr|issue)
       for a in "${@:2}"; do
