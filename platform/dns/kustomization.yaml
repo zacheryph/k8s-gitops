@@ -10,3 +10,5 @@ resources:
 - helm-repository.yaml
 - external-dns-adguard.yaml
 - external-dns-cloudflare.yaml
+components:
+- ../../components/helmrelease-defaults
