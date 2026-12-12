@@ -11,4 +11,5 @@ spec:
   path: ./services/immich
   dependsOn:
   - name: platform
+  - name: postgresql
   - name: hardware-config

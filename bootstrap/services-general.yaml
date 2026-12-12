@@ -11,3 +11,4 @@ spec:
   path: ./services/general
   dependsOn:
   - name: platform
+  - name: postgresql

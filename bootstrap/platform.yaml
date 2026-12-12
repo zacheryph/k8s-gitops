@@ -20,3 +20,4 @@ spec:
   - name: longhorn
   - name: gateway
   - name: prometheus-stack
+  - name: database-namespace

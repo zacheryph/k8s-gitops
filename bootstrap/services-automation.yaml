@@ -11,6 +11,7 @@ spec:
   path: ./services/automation
   dependsOn:
   - name: platform
+  - name: postgresql
   - name: external-secrets-stores
   - name: hardware-config
   - name: openclaw-operator
