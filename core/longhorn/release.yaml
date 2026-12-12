@@ -18,20 +18,15 @@ stringData:
   client-id: ${OIDC_LONGHORN_CLIENT_ID}
   client-secret: ${OIDC_LONGHORN_CLIENT_SECRET}
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/helmrepository_v1.json
 apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
+kind: HelmRepository
 metadata:
   name: longhorn
   namespace: longhorn-system
 spec:
   interval: 1h
-  layerSelector:
-    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-    operation: copy
-  ref:
-    tag: 1.13.0
-  url: oci://ghcr.io/home-operations/charts-mirror/longhorn
+  url: https://charts.longhorn.io
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -42,9 +37,13 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
-  chartRef:
-    kind: OCIRepository
-    name: longhorn
+  chart:
+    spec:
+      chart: longhorn
+      version: 1.11.3
+      sourceRef:
+        kind: HelmRepository
+        name: longhorn
   interval: 1h
   values:
     metrics:

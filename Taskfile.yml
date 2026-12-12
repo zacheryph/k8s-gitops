@@ -2,6 +2,13 @@
 version: "3"
 
 tasks:
+  validate:
+    desc: Validate Flux manifests offline. Set BASE_REF to compare rendered inventories.
+    env:
+      GITOPS_BASE_REF: '{{.BASE_REF | default ""}}'
+    cmds:
+      - uv run --script scripts/validate-gitops.py
+
   kubeconfig:
     desc: Fetch the cluster kubeconfig via k0sctl and merge it into ~/.kube/config as context "k0s-cluster"
     cmds:

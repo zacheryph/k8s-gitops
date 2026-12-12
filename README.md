@@ -1,6 +1,6 @@
 # k8s-gitops
 
-Flux v2 GitOps state for a 3-node k0s homelab cluster. Push to `main` and Flux applies it — no CI/CD pipeline, no manual `kubectl apply`.
+Flux v2 GitOps state for a 3-node k0s homelab cluster. GitHub Actions validates changes, and Flux reconciles `main` to the cluster.
 
 ## Architecture
 
@@ -46,6 +46,14 @@ Manifests reference variables as literal `${CLUSTER_DOMAIN}`, `${LOAD_BALANCER_*
 - **Image tags pinned to digests** — [Renovate](https://docs.renovatebot.com/) manages version bumps via `.github/renovate.json5`. Don't hand-edit image versions.
 - **Conventional commits** — `feat(<area>): description` / `fix(<area>): description` / `chore(deps): description`.
 - **YAML language server comments** — Every file starts with `# yaml-language-server: $schema=...` for editor support.
+
+## Validation
+
+Run `task validate` with Task, uv, and the Flux CLI installed. Use the Flux version in `bootstrap/flux-system/gotk-components.yaml` to match CI. Run `task validate BASE_REF=origin/main` to compare the current working tree with the rendered inventory on `origin/main`.
+
+The **GitOps validation** job builds from `bootstrap/` offline. It checks YAML keys, duplicate Kubernetes objects, Flux source references, and missing or circular dependencies in Flux Kustomizations and HelmReleases. On PRs, the Actions run summary lists added and removed objects, Flux ownership moves, and changes to prune and deletion policies. Removals create a warning annotation and the check can still pass.
+
+The inventory describes desired state. Actual deletion depends on Flux's live inventory and deletion policies. The build skips cluster-backed substitutions and does not render Helm chart workloads.
 
 ## Operations
 
