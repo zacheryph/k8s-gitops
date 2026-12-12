@@ -55,7 +55,7 @@ jobs:
             go version && helm version --short && node --version && gh --version
             devbox-octo-sts refresh'
           docker run -d --name devbox -p 38886:38886 -e BB_APP_URL=https://bb.example.test devbox:test
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             curl -fsS http://127.0.0.1:38886/health && exit 0
             sleep 2
           done
@@ -75,7 +75,7 @@ jobs:
             devbox:test /usr/local/bin/node \
             /usr/local/lib/node_modules/@getpaseo/cli/bin/paseo daemon run
           ready=false
-          for i in $(seq 1 120); do
+          for _ in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:6767/api/health; then
               ready=true
               break
