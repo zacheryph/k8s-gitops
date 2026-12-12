@@ -13,6 +13,7 @@ spec:
   - name: core
   path: ./core/resources
   interval: 10m0s
+  retryInterval: 2m
   prune: false
   decryption:
     provider: sops

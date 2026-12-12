@@ -12,7 +12,9 @@ spec:
   path: ./platform
   dependsOn:
   - name: core
+  - name: core-resources
   interval: 10m0s
+  retryInterval: 2m
   prune: false
   decryption:
     provider: sops

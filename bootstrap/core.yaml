@@ -11,6 +11,7 @@ spec:
     name: flux-system
   path: ./core
   interval: 10m0s
+  retryInterval: 2m
   prune: false
   decryption:
     provider: sops
