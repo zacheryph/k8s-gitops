@@ -29,6 +29,8 @@ resources:
 - longhorn.yaml
 - longhorn-backup.yaml
 - longhorn-ui.yaml
+- envoy-gateway.yaml
+- gateway.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml
