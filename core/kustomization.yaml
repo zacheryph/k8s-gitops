@@ -19,3 +19,5 @@ resources:
 - reloader.yaml
 - tailscale.yaml
 - tofu-controller.yaml
+components:
+- ../components/helmrelease-defaults
