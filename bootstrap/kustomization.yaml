@@ -34,6 +34,8 @@ resources:
 - dns.yaml
 - garage.yaml
 - prometheus-stack.yaml
+- loki.yaml
+- alloy.yaml
 - database-namespace.yaml
 - postgresql.yaml
 - kafka.yaml
