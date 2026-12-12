@@ -17,20 +17,6 @@ spec:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: kube-prometheus-stack
-spec:
-  interval: 12h
-  layerSelector:
-    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-    operation: copy
-  ref:
-    tag: 96.2.1
-  url: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
----
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
-metadata:
   name: prometheus-smartctl-exporter
 spec:
   interval: 12h

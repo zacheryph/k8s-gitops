@@ -33,6 +33,7 @@ resources:
 - gateway.yaml
 - dns.yaml
 - garage.yaml
+- prometheus-stack.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml

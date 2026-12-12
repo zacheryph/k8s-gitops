@@ -49,7 +49,7 @@ spec:
             #
             # Requires one `k0sctl apply` (rolling controller restart, one node
             # at a time — 3-member quorum holds with 2). Prometheus-side, the
-            # matching scrape config is in platform/monitoring/prometheus-stack.yaml.
+            # matching scrape config is in platform/monitoring/prometheus-stack/release.yaml.
             extraArgs:
               # k0s etcd.extraArgs is a map of key-values (k0s docs: spec.storage.etcd.extraArgs)
               listen-metrics-urls: http://0.0.0.0:2381
