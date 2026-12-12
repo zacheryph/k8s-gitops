@@ -12,10 +12,10 @@ Note: README.md's "Cluster" section is outdated (describes an old k3s/rook-ceph 
 
 ```sh
 # Validate a kustomize layer renders before committing
-kubectl kustomize core/        # or platform/, services/media/, etc.
+kubectl kustomize core/cert-manager/  # or platform/, services/media/, etc.
 
 # Force Flux to pick up a pushed change immediately
-flux reconcile kustomization <core|platform|services-media|...> --with-source
+flux reconcile kustomization <cert-manager|platform|services-media|...> --with-source
 
 # Debug a stuck release
 flux get kustomizations
@@ -39,13 +39,13 @@ k0sctl apply --config config/cluster.yaml
 
 ## Architecture: Flux layering
 
-`bootstrap/flux-system/gotk-sync.yaml` points Flux at `./bootstrap`, which holds one Flux `Kustomization` per layer with explicit ordering via `dependsOn`:
+`bootstrap/flux-system/gotk-sync.yaml` points Flux at `./bootstrap`, which declares Flux `Kustomization` scopes and orders them with `dependsOn`:
 
-1. **`core/`** — cluster infrastructure: cert-manager, Longhorn (storage), MetalLB, k8tz, reloader, external-snapshotter, tofu-controller (`tofu-system`, see `docs/tofu-controller.md`; its runner pods run Terraform, so their RBAC is namespace-scoped there), plus `core/operators/` (CloudNativePG, Dragonfly, Grafana operator, Strimzi) and `core/repositories/` (the shared `app-template` OCIRepository in `flux-system`).
-2. **`platform/`** (dependsOn core) — shared services: `database/` (CNPG PostgreSQL 18, Strimzi Kafka + topics), `garage/`, `minio.yaml`, `gateway/` (Envoy Gateway + Gateway API), `monitoring/` (Grafana, Prometheus stack, Loki, Alloy), `security/` (pocket-id, OIDC SecurityPolicy controller — a Metacontroller DecoratorController whose webhook source lives in `controllers/oidc-policy/`).
+1. **`core/`** — per-component Kustomizations for cluster infrastructure: cert-manager, Longhorn (storage), MetalLB, k8tz, reloader, external-snapshotter, tofu-controller (`tofu-system`, see `docs/tofu-controller.md`; its runner pods run Terraform, so their RBAC is namespace-scoped there), plus `core/operators/` (CloudNativePG, Barman Cloud, Dragonfly, Strimzi), `core/operators-observability/` (Grafana operator) and `core/repositories/` (the shared `app-template` OCIRepository in `flux-system`).
+2. **`platform/`** (depends on the core components it consumes) — shared services: `database/` (CNPG PostgreSQL 18, Strimzi Kafka + topics), `garage/`, `minio.yaml`, `gateway/` (Envoy Gateway + Gateway API), `monitoring/` (Grafana, Prometheus stack, Loki, Alloy), `security/` (pocket-id, OIDC SecurityPolicy controller — a Metacontroller DecoratorController whose webhook source lives in `controllers/oidc-policy/`).
 3. **`services/<group>/`** (each dependsOn platform; one Flux Kustomization per group in `bootstrap/`) — workloads: `automation/` (frigate, home-assistant, zwave-js), `development/` (forgejo, paseo), `general/` (vaultwarden, unifi, actual), `immich/`, `media/` (plex, sonarr, radarr, sabnzbd).
 
-All layers decrypt with SOPS (`sops-gpg` secret) and run `postBuild.substituteFrom` the `cluster-secrets` Secret — manifests reference `${CLUSTER_DOMAIN}`, `${LOAD_BALANCER_*}`, `${POSTGRES_ADDRESS}`, credentials, etc. as literal `${VAR}` strings that Flux substitutes at apply time. New variables go in `config/secrets.yaml` (SOPS-encrypted, included by `core/kustomization.yaml`).
+All layers decrypt with SOPS (`sops-gpg` secret) and run `postBuild.substituteFrom` the `cluster-secrets` Secret — manifests reference `${CLUSTER_DOMAIN}`, `${LOAD_BALANCER_*}`, `${POSTGRES_ADDRESS}`, credentials, etc. as literal `${VAR}` strings that Flux substitutes at apply time. New variables go in `config/secrets.yaml` (SOPS-encrypted, included by `core/cluster-secrets/kustomization.yaml`).
 
 **`prune: false` on shared layers**: deleting a file from git does NOT delete the resource from the cluster. Anything whose deletion would destroy data or take down cluster-wide function (Namespaces, PVCs/PVs, the CNPG `Cluster`/`ObjectStore`, Kafka, Dragonfly, wildcard Certificates, and the HelmReleases for longhorn, cloudnative-pg, plugin-barman-cloud, strimzi, garage, zwave-js-ui, metallb, cert-manager) is annotated `kustomize.toolkit.fluxcd.io/prune: disabled`, so layers can move to `prune: true` later without those being collectable. Put the same annotation on any new object of those kinds. SOPS-encrypted objects (e.g. `cluster-secrets`) can only be annotated by editing them with `sops`, since the MAC covers unencrypted metadata too. The root `flux-system` scope uses pruning. Final retirement removes the five temporary scopes through their existing live `WaitForTermination` deletion policies; Crossplane's final namespace/source are collected from its saved inventory.
 

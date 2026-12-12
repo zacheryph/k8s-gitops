@@ -9,7 +9,7 @@ metadata:
     gitops.routine.sh/layer-defaults: enabled
 spec:
   dependsOn:
-  - name: core
+  - name: cluster-secrets
   path: ./core/longhorn
   healthChecks:
   - apiVersion: helm.toolkit.fluxcd.io/v2
