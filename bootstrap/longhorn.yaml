@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: longhorn
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  dependsOn:
+  - name: core
+  path: ./core/longhorn
+  # The live release is suspended. Also check the running storage workloads.
+  healthChecks:
+  - apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: longhorn
+    namespace: longhorn-system
+  - apiVersion: apps/v1
+    kind: DaemonSet
+    name: longhorn-manager
+    namespace: longhorn-system
+  - apiVersion: apps/v1
+    kind: DaemonSet
+    name: longhorn-csi-plugin
+    namespace: longhorn-system
+  timeout: 15m

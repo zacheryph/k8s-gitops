@@ -17,3 +17,4 @@ spec:
   - name: operators-database
   - name: operators-observability
   - name: metacontroller
+  - name: longhorn
