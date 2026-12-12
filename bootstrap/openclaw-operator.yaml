@@ -8,9 +8,8 @@ metadata:
   labels:
     gitops.routine.sh/layer-defaults: enabled
 spec:
-  # core owns cluster-secrets, which the shared Flux defaults use.
   dependsOn:
-  - name: core
+  - name: operators-namespace
   path: ./core/openclaw-operator
   wait: true
   timeout: 5m

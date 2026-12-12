@@ -13,3 +13,7 @@ spec:
   - name: core
   - name: cert-manager-issuers
   - name: metallb-config
+  - name: repositories
+  - name: operators-database
+  - name: operators-observability
+  - name: metacontroller
