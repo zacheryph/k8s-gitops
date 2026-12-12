@@ -32,6 +32,7 @@ resources:
 - envoy-gateway.yaml
 - gateway.yaml
 - dns.yaml
+- garage.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml
