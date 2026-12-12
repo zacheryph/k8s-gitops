@@ -96,9 +96,16 @@ SSH remotes keep their SSH behavior: use HTTPS for Octo STS. A missing policy
 The broker may cache missing policies for five minutes.
 
 The gh wrapper uses explicit `-R`/`--repo`, `GH_REPO`, `gh repo OWNER/REPO`,
-repository API paths, or the checkout remote to choose an owner. Explicit
-`GH_TOKEN`/`GITHUB_TOKEN` takes precedence; authentication commands and explicit
-enterprise hosts use gh directly. User API endpoints use personal login.
+repository API paths, the checkout remote, or `OCTO_STS_DEFAULT_OWNER` to
+choose an owner. Explicit `GH_TOKEN`/`GITHUB_TOKEN` takes precedence;
+authentication commands and explicit enterprise hosts use gh directly.
+Other `gh api` endpoints name no repository and use personal login (user
+endpoints such as `gh api user` reject installation tokens anyway). The
+exceptions are `gh api graphql` and `gh api rate_limit` when gh has no
+github.com login: GraphQL refuses unauthenticated requests, so these take the
+checkout's (else the default owner's) token. Paseo's pull request status
+queries rely on this. With a personal login they keep using it, since a
+GraphQL query can reach repositories the policy does not cover.
 The real gh is `/usr/local/libexec/gh`.
 
 The generated config is `~/.config/git/octo-sts.gitconfig`, included from

@@ -58,9 +58,14 @@ class OctoSTS(unittest.TestCase):
                         GIT_TERMINAL_PROMPT="0", NO_PROXY="127.0.0.1")
         self.env["PATH"] = str(self.root) + ":" + self.env["PATH"]
         self.real = self.root / "real-gh"
+        # Prints the credential it would send; "personal" means gh's own login
+        # (or none). `auth token` succeeds only once a personal login exists.
+        self.personal_login = self.root / "personal-login"
         self.real.write_text("#!/usr/bin/env bash\n"
                              "if [ \"${2:-}\" = git-credential ]; then\n"
                              "  cat >/dev/null; printf 'username=personal\\npassword=personal\\n'\n"
+                             f"elif [ \"${{1:-}}${{2:-}}\" = authtoken ]; then\n"
+                             f"  [ -e '{self.personal_login}' ] && echo personal-login-fixture\n"
                              "else printf '%s\\n' \"${GH_TOKEN:-${GITHUB_TOKEN:-personal}}\"; fi\n")
         self.real.chmod(0o755)
         self.client = self.root / "devbox-octo-sts"
@@ -73,9 +78,9 @@ class OctoSTS(unittest.TestCase):
                            .replace("/usr/local/libexec/gh", str(self.real)))
         self.gh.chmod(0o755)
 
-    def run_cmd(self, *args, input=None, env=None, ok=True):
+    def run_cmd(self, *args, input=None, env=None, ok=True, cwd=None):
         result = subprocess.run(args, input=input, text=True, capture_output=True,
-                                env=env or self.env, cwd=self.root)
+                                env=env or self.env, cwd=cwd or self.root)
         if ok:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result
@@ -208,6 +213,61 @@ class OctoSTS(unittest.TestCase):
         self.assertEqual(self.run_cmd(self.gh, "pr", "list", "-R", "missing/repo").stdout, "personal\n")
         self.status = 503
         result = self.run_cmd(self.gh, "pr", "list", "-R", "failed/repo", ok=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+    def test_gh_api_without_repository_uses_checkout_only_for_graphql_and_rate_limit(self):
+        self.run_cmd(self.client, "refresh")
+        self.run_cmd("git", "init", "-q")
+        self.run_cmd("git", "remote", "add", "origin", "https://github.com/origin/repo.git")
+        outside = self.root / "outside"
+        outside.mkdir()
+        # Keep git from finding the fixture checkout (or anything above it).
+        env = self.env | {"GIT_CEILING_DIRECTORIES": str(self.root)}
+        default = env | {"OCTO_STS_DEFAULT_OWNER": "default"}
+
+        def gh(*args, cwd=None, env=env):
+            return self.run_cmd(self.gh, *args, cwd=cwd, env=env).stdout
+
+        # Paseo's pull request status queries, in a covered checkout.
+        query = ("api", "graphql", "-f", "query=query PaseoBatchPullRequestStatus { viewer { login } }")
+        self.assertEqual(gh(*query), "ghs_origin\n")
+        self.assertEqual(gh("api", "-H", "Accept: application/json", "/graphql"), "ghs_origin\n")
+        self.assertEqual(gh("api", "rate_limit"), "ghs_origin\n")
+        self.assertEqual(gh("api", "--hostname", "github.com", "rate_limit?x=1"), "ghs_origin\n")
+        # Outside a checkout: the default owner, else no token at all.
+        self.assertEqual(gh(*query, cwd=outside, env=default), "ghs_default\n")
+        requests = len(self.requests)
+        self.assertEqual(gh(*query, cwd=outside), "personal\n")
+        self.assertEqual(gh("api", "rate_limit", cwd=outside), "personal\n")
+        # A repository path still wins over the checkout and the default owner.
+        self.assertEqual(gh("api", "repos/apiowner/repo/pulls"), "ghs_apiowner\n")
+        self.assertEqual(gh("api", "repos/apiowner/repo", cwd=outside, env=default),
+                         "ghs_apiowner\n")
+        requests += 1  # apiowner's exchange; default and origin are cached.
+        # Other endpoints, other hosts and a field that merely says "graphql".
+        for args in [("api", "--hostname", "github.com", "--silent", "user"),
+                     ("api", "user"), ("api", "-f", "q=graphql", "search/issues"),
+                     ("api", "--hostname", "enterprise.test", "graphql")]:
+            with self.subTest(args=args):
+                self.assertEqual(gh(*args), "personal\n")
+        self.assertEqual(len(self.requests), requests)
+        # A personal login answers whatever the query reaches: keep it.
+        self.personal_login.touch()
+        for args in [query, ("api", "rate_limit")]:
+            with self.subTest(args=args, login="personal"):
+                self.assertEqual(gh(*args), "personal\n")
+                self.assertEqual(gh(*args, cwd=outside, env=default), "personal\n")
+        self.assertEqual(gh("api", "repos/apiowner/repo"), "ghs_apiowner\n")
+        self.assertEqual(len(self.requests), requests)
+        self.personal_login.unlink()
+        # No policy keeps gh's own behaviour; a broker failure stops gh.
+        self.status = 404
+        self.assertEqual(gh(*query, cwd=outside, env=env | {"OCTO_STS_DEFAULT_OWNER": "nopolicy"}),
+                         "personal\n")
+        self.status = 503
+        result = self.run_cmd(self.gh, *query, cwd=outside, ok=False,
+                              env=env | {"OCTO_STS_DEFAULT_OWNER": "failed"})
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 
