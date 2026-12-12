@@ -12,3 +12,4 @@ spec:
   dependsOn:
   - name: core
   - name: core-resources
+  - name: cert-manager-issuers
