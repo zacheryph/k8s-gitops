@@ -71,7 +71,7 @@ Currently opted out, via each operator's PVC template (or the PVC itself):
 StatefulSet templates don't relabel PVCs that already exist, so the cutover
 labels them once by hand (below).
 
-Config lives in `core/longhorn-backup.yaml`, as Longhorn CRs rather than Helm
+Config lives in `core/longhorn-backup/config.yaml`, as Longhorn CRs rather than Helm
 values, so it applies while the Longhorn HelmRelease is suspended.
 
 ## Monitoring
