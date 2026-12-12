@@ -12,3 +12,5 @@ resources:
   - release.yaml
   - s3-keys.yaml
   - webui.yaml
+components:
+- ../../components/helmrelease-defaults
