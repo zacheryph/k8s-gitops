@@ -9,6 +9,10 @@ resources:
 - cert-manager.yaml
 - cert-manager-issuers.yaml
 - core-resources.yaml
+- external-secrets.yaml
+- external-secrets-stores.yaml
+- metallb.yaml
+- metallb-config.yaml
 - platform.yaml
 - services-automation.yaml
 - services-development.yaml
