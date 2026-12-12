@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prometheus-stack
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/monitoring/prometheus-stack
+  dependsOn:
+  - name: cluster-secrets
+  - name: longhorn
+  - name: gateway
+  wait: true
+  timeout: 10m

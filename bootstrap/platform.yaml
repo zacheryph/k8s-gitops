@@ -19,3 +19,4 @@ spec:
   - name: metacontroller
   - name: longhorn
   - name: gateway
+  - name: prometheus-stack

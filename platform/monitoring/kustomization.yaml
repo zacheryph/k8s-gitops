@@ -10,8 +10,6 @@ resources:
 - datasources
 - grafana.yaml
 - loki.yaml
-- namespace.yaml
 - oci-repositories.yaml
 - opnsense-exporter.yaml
-- prometheus-stack.yaml
 - smartctl-exporter.yaml
