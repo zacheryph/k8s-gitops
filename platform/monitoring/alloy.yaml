@@ -1,0 +1,306 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: alloy
+spec:
+  interval: 12h
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 1.16.1
+  url: oci://ghcr.io/grafana/helm-charts/alloy
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-logs
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: alloy
+  interval: 1h
+  values:
+    crds:
+      create: false
+    rbac:
+      rules:
+        - apiGroups: [""]
+          resources: [pods]
+          verbs: [list]
+      # The chart renders both lists into the ClusterRole.
+      clusterRules:
+        - apiGroups: [""]
+          resources: [pods]
+          verbs: [watch]
+    controller:
+      type: daemonset
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      volumes:
+        extra:
+          - name: positions
+            hostPath:
+              path: /var/lib/alloy-logs
+              type: DirectoryOrCreate
+    serviceMonitor:
+      enabled: true
+    alloy:
+      enableReporting: false
+      storagePath: /var/lib/alloy-logs
+      mounts:
+        varlog: true
+        extra:
+          - name: positions
+            mountPath: /var/lib/alloy-logs
+      configMap:
+        content: |
+          discovery.kubernetes "pods" {
+            role = "pod"
+            selectors {
+              role  = "pod"
+              field = "spec.nodeName=" + sys.env("K8S_NODE_NAME")
+            }
+          }
+
+          discovery.relabel "pods" {
+            targets = discovery.kubernetes.pods.targets
+
+            // Match the Promtail chart's label fallbacks.
+            rule {
+              source_labels = ["__meta_kubernetes_pod_controller_name"]
+              regex         = "([0-9a-z-.]+?)(-[0-9a-f]{8,10})?"
+              target_label  = "__tmp_controller_name"
+            }
+            rule {
+              source_labels = [
+                "__meta_kubernetes_pod_label_app_kubernetes_io_name",
+                "__meta_kubernetes_pod_label_app",
+                "__tmp_controller_name",
+                "__meta_kubernetes_pod_name",
+              ]
+              regex        = "^;*([^;]+)(;.*)?$"
+              target_label = "app"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_instance", "__meta_kubernetes_pod_label_instance"]
+              regex         = "^;*([^;]+)(;.*)?$"
+              target_label  = "instance"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component", "__meta_kubernetes_pod_label_component"]
+              regex         = "^;*([^;]+)(;.*)?$"
+              target_label  = "component"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_node_name"]
+              target_label  = "node_name"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_namespace"]
+              target_label  = "namespace"
+            }
+            rule {
+              source_labels = ["namespace", "app"]
+              separator     = "/"
+              target_label  = "job"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_name"]
+              target_label  = "pod"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_container_name"]
+              target_label  = "container"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+              separator     = "/"
+              replacement   = "/var/log/pods/*$1/*.log"
+              target_label  = "__path__"
+            }
+            // Static pods use the kubelet config hash in their local log paths.
+            rule {
+              source_labels = [
+                "__meta_kubernetes_pod_annotationpresent_kubernetes_io_config_hash",
+                "__meta_kubernetes_pod_annotation_kubernetes_io_config_hash",
+                "__meta_kubernetes_pod_container_name",
+              ]
+              separator    = "/"
+              regex        = "true/(.*)"
+              replacement  = "/var/log/pods/*$1/*.log"
+              target_label = "__path__"
+            }
+          }
+
+          loki.source.file "pods" {
+            targets    = discovery.relabel.pods.output
+            forward_to = [loki.process.pods.receiver]
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.process "pods" {
+            stage.cri {}
+            forward_to = [loki.write.local.receiver]
+          }
+
+          loki.write "local" {
+            endpoint {
+              url = "http://loki:3100/loki/api/v1/push"
+            }
+          }
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-syslog
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: alloy
+  interval: 1h
+  values:
+    crds:
+      create: false
+    rbac:
+      create: false
+    serviceAccount:
+      automountServiceAccountToken: false
+    controller:
+      type: deployment
+      replicas: 1
+    serviceMonitor:
+      enabled: true
+    alloy:
+      enableReporting: false
+      extraPorts:
+        - name: tcp-syslog
+          port: 1514
+          targetPort: 1514
+      configMap:
+        content: |
+          loki.relabel "syslog" {
+            forward_to = []
+
+            rule {
+              source_labels = ["__syslog_message_hostname"]
+              target_label  = "hostname"
+            }
+            rule {
+              source_labels = ["__syslog_message_app_name"]
+              target_label  = "app"
+            }
+            rule {
+              source_labels = ["__syslog_message_severity"]
+              target_label  = "level"
+            }
+          }
+
+          loki.source.syslog "opnsense" {
+            listener {
+              address       = "0.0.0.0:1514"
+              protocol      = "tcp"
+              syslog_format = "rfc5424"
+              labels        = { job = "syslog" }
+            }
+
+            relabel_rules = loki.relabel.syslog.rules
+            forward_to    = [loki.write.local.receiver]
+          }
+
+          loki.write "local" {
+            endpoint {
+              url = "http://loki:3100/loki/api/v1/push"
+            }
+          }
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/service.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy-syslog-ingress
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: syslog.${CLUSTER_DOMAIN}
+    # Take over Promtail's VIP as soon as its Service releases it.
+    metallb.io/loadBalancerIPs: 10.72.16.1
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/instance: alloy-syslog
+  ports:
+    - name: tcp-syslog
+      port: 1514
+      targetPort: tcp-syslog
+      protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  # Update the existing rule in place because platform pruning is disabled.
+  name: loki
+spec:
+  groups:
+    - name: alloy
+      rules:
+        - alert: AlloyAbsent
+          annotations:
+            summary: Alloy is down.
+            description: No healthy Prometheus scrape targets for {{ $labels.job }} in monitoring.
+          expr: |
+            absent(up{namespace="monitoring", job="alloy-logs"} == 1)
+              or
+            absent(up{namespace="monitoring", job="alloy-syslog"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+        - alert: AlloyWriteDroppedEntries
+          annotations:
+            summary: Alloy dropped log entries.
+            description: '{{ $labels.job }} on {{ $labels.pod }} dropped {{ $value | humanize }} log entries in the last 10 minutes.'
+          expr: |
+            sum by (job, pod) (
+              increase(loki_write_dropped_entries_total{namespace="monitoring", job=~"alloy-logs|alloy-syslog"}[10m])
+            ) > 0
+          labels:
+            severity: critical
+        - alert: AlloyWriteRequestErrors
+          annotations:
+            summary: Alloy Loki writes are failing.
+            description: '{{ $value | humanizePercentage }} of {{ $labels.job }} Loki write requests failed.'
+          expr: |
+            sum by (job) (
+              rate(loki_write_request_duration_seconds_count{namespace="monitoring", job=~"alloy-logs|alloy-syslog", status_code=~"5..|failed"}[5m])
+            )
+              /
+            sum by (job) (
+              rate(loki_write_request_duration_seconds_count{namespace="monitoring", job=~"alloy-logs|alloy-syslog"}[5m])
+            ) > 0.1
+          for: 15m
+          labels:
+            severity: critical
+        - alert: AlloyWriteRequestLatency
+          annotations:
+            summary: Alloy Loki writes are slow.
+            description: '{{ $labels.job }} has a p99 Loki write latency of {{ $value | humanizeDuration }}.'
+          expr: |
+            histogram_quantile(0.99, sum by (le, job) (
+              rate(loki_write_request_duration_seconds_bucket{namespace="monitoring", job=~"alloy-logs|alloy-syslog"}[5m])
+            )) > 1
+          for: 15m
+          labels:
+            severity: critical
