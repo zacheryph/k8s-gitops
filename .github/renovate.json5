@@ -21,7 +21,6 @@
   ignorePaths: [
     // Completed one-time cleanup Job: keep its immutable pod template pinned.
     "bootstrap/service-retirement.yaml",
-    "bootstrap/retire-promtail.yaml",
     "config/secrets.yaml",
     "config/*.secret.yaml",
     "config/ubuntu/**",
