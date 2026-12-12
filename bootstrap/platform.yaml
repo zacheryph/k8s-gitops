@@ -18,3 +18,4 @@ spec:
   - name: operators-observability
   - name: metacontroller
   - name: longhorn
+  - name: gateway
