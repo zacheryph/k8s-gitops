@@ -3,7 +3,7 @@
 # CloudNativePG Barman Cloud plugin: WAL archiving + base backups to object
 # storage (the in-tree barmanObjectStore is deprecated in CNPG).
 # Must run in the CNPG operator's namespace; needs cert-manager.
-# Postgres wiring lives in platform/database/postgresql-18.yaml.
+# Postgres wiring lives in platform/database/postgresql/postgresql-18.yaml.
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository

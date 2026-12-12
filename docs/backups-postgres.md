@@ -17,7 +17,7 @@ Config:
 
 - `core/operators/plugin-barman-cloud.yaml`: the plugin (needs cert-manager
   and the CNPG operator).
-- `platform/database/postgresql-18.yaml`: the cluster's `plugins` entry, the
+- `platform/database/postgresql/postgresql-18.yaml`: the cluster's `plugins` entry, the
   `b2` ObjectStore (retention, compression, credentials), the
   ScheduledBackup, the PodMonitor and the alerts.
 

@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgresql
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/database/postgresql
+  dependsOn:
+  - name: database-namespace
+  - name: operators-database
+  - name: longhorn
+  - name: prometheus-stack
+  timeout: 15m
+  healthChecks:
+  - apiVersion: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: database
+    name: postgresql-18
+  healthCheckExprs:
+  - apiVersion: postgresql.cnpg.io/v1
+    kind: Cluster
+    current: >-
+      has(status.conditions) &&
+      status.conditions.exists(c, c.type == 'Ready' && c.status == 'True' &&
+        has(c.observedGeneration) && c.observedGeneration == metadata.generation)

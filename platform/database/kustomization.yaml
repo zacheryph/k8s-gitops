@@ -6,5 +6,3 @@ namespace: database
 resources:
   - kafka.yaml
   - kafka-topics.yaml
-  - namespace.yaml
-  - postgresql-18.yaml
