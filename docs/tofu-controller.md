@@ -6,7 +6,7 @@ way the rest of this repo reconciles HelmReleases: it watches a Flux source
 (`GitRepository`, `OCIRepository`, `Bucket`), runs OpenTofu in a short-lived
 runner pod and reports the plan / apply status on the object.
 
-Installed from `core/tofu-controller.yaml`:
+Installed from `core/tofu-controller/release.yaml`:
 
 - Namespace `tofu-system` holds the controller, its runner service account and
   the (optional) S3 state credentials. Terraform objects may live anywhere,

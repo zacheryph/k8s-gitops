@@ -13,3 +13,4 @@ spec:
   - name: platform
   - name: external-secrets-stores
   - name: hardware-config
+  - name: openclaw-operator
