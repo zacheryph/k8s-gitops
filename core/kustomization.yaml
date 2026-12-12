@@ -7,7 +7,6 @@ resources:
 - autopilot.yaml
 - operators
 - repositories
-- cert-manager.yaml
 - external-secrets.yaml
 - external-snapshotter.yaml
 - hardware.yaml

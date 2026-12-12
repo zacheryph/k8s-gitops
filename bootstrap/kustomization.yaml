@@ -6,6 +6,7 @@ resources:
 - flux-system
 - service-retirement.yaml
 - core.yaml
+- cert-manager.yaml
 - core-resources.yaml
 - platform.yaml
 - services-automation.yaml

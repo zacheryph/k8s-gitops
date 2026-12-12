@@ -10,4 +10,5 @@ metadata:
 spec:
   dependsOn:
   - name: core
+  - name: cert-manager
   path: ./core/resources
