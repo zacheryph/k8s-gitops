@@ -10,6 +10,10 @@ metadata:
 spec:
   path: ./services/media
   dependsOn:
-  - name: platform
-  - name: security
+  - name: cluster-secrets
+  - name: gateway
   - name: hardware-config
+  - name: longhorn
+  - name: metallb-config
+  - name: repositories
+  - name: security

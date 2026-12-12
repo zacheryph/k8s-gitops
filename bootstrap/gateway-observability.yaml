@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-observability
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/gateway/observability
+  dependsOn:
+  - name: gateway
+  - name: grafana
+  - name: prometheus-stack
+  wait: true
+  timeout: 5m
+  healthCheckExprs:
+  - apiVersion: grafana.integreatly.org/v1beta1
+    kind: GrafanaDashboard
+    current: >-
+      has(status.conditions) &&
+      status.conditions.exists(c, c.type == 'DashboardSynchronized' && c.status == 'True' &&
+        has(c.observedGeneration) && c.observedGeneration == metadata.generation)

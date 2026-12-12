@@ -117,11 +117,12 @@ One bucket, one prefix and one application key per writer:
    Flux substitutes unset variables with empty strings, so these must exist
    before the change merges.
 
-## Cutover
+## Velero cutover record
 
-`platform` and `core` use `prune: false`: deleting Velero from git does not
-remove it from the cluster, so it is removed by hand. Do it before wiping B2
-so nothing is writing to the bucket.
+These historical steps record the one-time move from Velero to Longhorn
+backups. They refer to the former `platform` and `core` scopes, which used
+`prune: false`. For current operations, use [Verify](#verify) and
+[Restore](#restore).
 
 ```sh
 # 1. Stop Flux re-applying Velero while it's being removed

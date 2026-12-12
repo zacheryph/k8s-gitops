@@ -32,7 +32,7 @@ for the custom-domain Envoy approach. API server proxy mode is disabled.
 ## Verify before exposing any workloads
 
 ```sh
-flux reconcile kustomization core --with-source
+flux reconcile kustomization tailscale --with-source
 flux get helmreleases -n tailscale
 kubectl -n tailscale get pods
 kubectl get crd proxyclasses.tailscale.com

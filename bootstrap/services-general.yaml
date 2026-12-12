@@ -10,5 +10,8 @@ metadata:
 spec:
   path: ./services/general
   dependsOn:
-  - name: platform
+  - name: cluster-secrets
+  - name: gateway
+  - name: longhorn
   - name: postgresql
+  - name: repositories

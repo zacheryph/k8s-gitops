@@ -83,12 +83,13 @@ for pvc in $(kubectl -n database get pvc -l cnpg.io/cluster=postgresql-18 -o nam
 done
 ```
 
-Merge, then reconcile `core` (plugin) before `platform` (ObjectStore and
-cluster change):
+After merging, reconcile the credentials, plugin and PostgreSQL cluster in
+dependency order.
 
 ```sh
-flux reconcile kustomization core --with-source
-flux reconcile kustomization platform
+flux reconcile kustomization cluster-secrets --with-source
+flux reconcile kustomization operators-database
+flux reconcile kustomization postgresql
 ```
 
 Adding the plugin rolls the Postgres instances (switchover to a replica first)

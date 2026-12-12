@@ -31,6 +31,7 @@ resources:
 - longhorn-ui.yaml
 - envoy-gateway.yaml
 - gateway.yaml
+- gateway-observability.yaml
 - dns.yaml
 - garage.yaml
 - prometheus-stack.yaml
@@ -42,7 +43,6 @@ resources:
 - postgresql.yaml
 - kafka.yaml
 - security.yaml
-- platform.yaml
 - services-automation.yaml
 - services-development.yaml
 - services-general.yaml

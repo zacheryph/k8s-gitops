@@ -10,9 +10,12 @@ metadata:
 spec:
   path: ./services/automation
   dependsOn:
-  - name: platform
-  - name: postgresql
-  - name: security
+  - name: cluster-secrets
   - name: external-secrets-stores
+  - name: gateway
   - name: hardware-config
+  - name: longhorn
   - name: openclaw-operator
+  - name: postgresql
+  - name: repositories
+  - name: security

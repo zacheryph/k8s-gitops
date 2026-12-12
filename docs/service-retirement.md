@@ -1,5 +1,8 @@
 # Service retirement: final cleanup
 
+This historical procedure refers to the former `platform` scope and Velero
+backup schedules.
+
 Crossplane, Purko, ZeroClaw, Mattermost, and ErsatzTV have been removed from the
 active workload manifests in earlier revisions. This revision completes the
 GitOps namespace/scope cleanup. Live resource deletion and retained data still
