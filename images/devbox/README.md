@@ -4,13 +4,13 @@ A workspace image for running coding agents. The default command opens a login
 shell. The cluster runs [Paseo](#paseo) with this image at
 `https://paseo.${CLUSTER_DOMAIN}`, behind OIDC.
 
-Built by [`.github/workflows/devbox.yml`](../../.github/workflows/devbox.yml)
-on every push to `main` touching this directory. The workflow smoke-tests the
-image, pushes `ghcr.io/zacheryph/devbox:sha-<commit>` and opens a PR that
-pins the new digest in `paseo.yaml`. The PR lists the version changes and
+[The Devbox workflow](../../.github/workflows/devbox.yml) builds and smoke-tests
+the image on PRs targeting `main` and on pushes to `main` that touch this
+directory or the workflow. After tests pass on a push or manual run on `main`,
+the release job pushes `ghcr.io/zacheryph/devbox:sha-<commit>` and opens a PR
+pinning the new digest in `paseo.yaml`. That PR lists version changes and
 `images/devbox/` commits since the deployed image. Renovate bumps the base
-image and every
-`ARG *_VERSION` (each has a `# renovate:` comment).
+image and each `ARG *_VERSION` with a `# renovate:` comment.
 
 ## What's in it
 
