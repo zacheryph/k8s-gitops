@@ -45,22 +45,21 @@ jobs:
           cache-from: type=gha,scope=devbox
           cache-to: type=gha,scope=devbox,mode=max
 
-      - name: Smoke test
+      - name: Smoke test Devbox shell
         run: |
-          docker run --rm --entrypoint bash devbox:test -lc '
-            set -e
-            for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex bb paseo git rg fd jq devbox-octo-sts; do
-              command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
-            done
-            go version && helm version --short && node --version && gh --version
-            devbox-octo-sts refresh'
-          docker run -d --name devbox -p 38886:38886 -e BB_APP_URL=https://bb.example.test devbox:test
-          for _ in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:38886/health && exit 0
-            sleep 2
+          docker run --rm -i devbox:test <<'BASH'
+          set -e
+          test "$(id -u)" = 1000
+          for c in node bun go uv mise gh kubectl helm flux sops yq pi claude codex paseo git rg fd jq devbox-octo-sts; do
+            command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
           done
-          docker logs devbox
-          exit 1
+          test ! -e /usr/local/lib/node_modules/bb-app
+          go version
+          helm version --short
+          node --version
+          gh --version
+          devbox-octo-sts refresh
+          BASH
 
       - name: Smoke test Paseo
         run: |
