@@ -1,6 +1,11 @@
 name: devbox
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "images/devbox/**"
+      - ".github/workflows/devbox.yml"
   push:
     branches: [main]
     paths:
@@ -9,26 +14,20 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
-  pull-requests: write
+  contents: read
 
 concurrency:
-  group: devbox
+  group: devbox-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/devbox
-
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The deployment PR compares against the deployed image's commit.
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Test devbox scripts
         run: python3 -m unittest discover -s images/devbox/tests -v
@@ -41,9 +40,10 @@ jobs:
         with:
           context: images/devbox
           load: true
+          push: false
           tags: devbox:test
           cache-from: type=gha,scope=devbox
-          cache-to: type=gha,scope=devbox,mode=max
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=devbox,mode=max' || '' }}
 
       - name: Smoke test Devbox shell
         run: |
@@ -109,6 +109,26 @@ jobs:
               clearTimeout(timeout);
               process.exit(exitCode === 0 && output.includes("paseo-pty-ok") ? 0 : 1);
             });'
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/devbox
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The deployment PR compares against the deployed image's commit.
+          fetch-depth: 0
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Login to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
