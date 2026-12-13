@@ -1,5 +1,5 @@
-# Devbox: a general-purpose workspace image that runs bb (getbb.app) by
-# default. Runtimes and CLIs baked in here live under /usr/local and are
+# Devbox: a general-purpose workspace image for coding agents.
+# Runtimes and CLIs baked in here live under /usr/local and are
 # replaced on every image bump; anything installed at runtime goes into
 # /home/dev (a PVC in the cluster) and survives restarts. See README.md.
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
@@ -21,7 +21,7 @@ RUN apt-get update \
  && ln -s /usr/bin/fdfind /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/*
 
-# Node.js (bb supports 22.19, 24 and 26; Pi needs 24+). Node 25+ no longer
+# Node.js (Pi needs 24+). Node 25+ no longer
 # bundles corepack (pnpm/yarn shims), so it comes from npm.
 # renovate: datasource=node-version depName=node versioning=node
 ARG NODE_VERSION=26.15.0
@@ -98,10 +98,8 @@ RUN arch="${TARGETARCH:-amd64}" \
  && chmod +x /usr/local/bin/kubectl /usr/local/bin/sops /usr/local/bin/yq \
  && kubectl version --client && helm version --short && flux --version && sops --version && yq --version
 
-# bb, Paseo and the agent CLIs they drive. These are the image's copies; a newer one
+# Paseo and the agent CLIs it drives. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
-# renovate: datasource=npm depName=bb-app
-ARG BB_VERSION=0.52.0
 # renovate: datasource=npm depName=@getpaseo/cli
 ARG PASEO_VERSION=0.21.2
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
@@ -112,14 +110,13 @@ ARG CLAUDE_CODE_VERSION=2.1.346
 ARG CODEX_VERSION=0.177.4
 # npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
-      --allow-scripts=better-sqlite3,esbuild,msgpackr-extract,node-pty \
-      "bb-app@${BB_VERSION}" \
+      --allow-scripts=esbuild,msgpackr-extract,node-pty \
       "@getpaseo/cli@${PASEO_VERSION}" \
       "@earendil-works/pi-coding-agent@${PI_VERSION}" \
       "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
       "@openai/codex@${CODEX_VERSION}" \
  && npm cache clean --force \
- && bb-app --help >/dev/null && paseo --version && pi --version && claude --version && codex --version
+ && paseo --version && pi --version && claude --version && codex --version
 
 # The `dev` user (uid/gid 1000) owns /home/dev, which is the persistent volume.
 RUN userdel -r ubuntu 2>/dev/null || true \
@@ -140,18 +137,14 @@ ENV HOME=/home/dev \
     GOPATH=/home/dev/go \
     MISE_YES=1 \
     PATH=/home/dev/.local/share/mise/shims:/home/dev/.local/bin:/home/dev/.bun/bin:/home/dev/.cargo/bin:/home/dev/go/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games \
-    BB_TELEMETRY=false \
     GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=include.path \
     GIT_CONFIG_VALUE_0=/home/dev/.config/git/octo-sts.gitconfig
 
 WORKDIR /home/dev
-EXPOSE 38886 6767
+EXPOSE 6767
 
 # The entrypoint starts as root to reinstall persisted apt packages, then
-# drops to `dev`. bb binds 0.0.0.0 here: its API is unauthenticated, so the
-# port must only ever be reachable through an authenticating proxy.
-# bb runs on the image's node, not whatever `node` mise puts first on PATH:
-# its native modules (better-sqlite3, node-pty) are built for this one.
+# drops to `dev` before launching the command.
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/devbox-entrypoint"]
-CMD ["/usr/local/bin/node", "/usr/local/lib/node_modules/bb-app/dist/bb-app.js", "--data-dir", "/home/dev/.bb", "--server-bind-host", "0.0.0.0", "--server-port", "38886", "--no-in-app-updates", "--bundled"]
+CMD ["/bin/bash", "-l"]
