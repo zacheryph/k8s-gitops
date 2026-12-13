@@ -54,5 +54,5 @@ receipt ConfigMap so it has a non-empty desired inventory. Check that the
 previously captured objects, Helm releases and workloads are actually gone.
 A suspended Signal HelmRelease still needs its Helm finalizer to finish the
 uninstall. Inspect PVCs, PVs and Longhorn volumes separately; Helm and storage
-reclaim policies can retain data. Once confirmed, merge the cleanup PR to remove the receipt scopes. The shared devbox image and Paseo remain; bb's
-package in that image is not a deployed bb service.
+reclaim policies can retain data. Once confirmed, merge the cleanup PR to
+remove the receipt scopes. Paseo runs on the shared devbox image.
