@@ -103,7 +103,7 @@ RUN arch="${TARGETARCH:-amd64}" \
 # renovate: datasource=npm depName=bb-app
 ARG BB_VERSION=0.52.0
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.21.2
+ARG PASEO_VERSION=0.21.3
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
