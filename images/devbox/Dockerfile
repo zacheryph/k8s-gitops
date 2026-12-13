@@ -101,7 +101,7 @@ RUN arch="${TARGETARCH:-amd64}" \
 # Paseo and the agent CLIs it drives. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.21.2
+ARG PASEO_VERSION=0.21.3
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
