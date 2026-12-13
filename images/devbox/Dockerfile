@@ -53,7 +53,7 @@ RUN curl -fsSL "https://dl.google.com/go/go${GO_VERSION}.linux-${TARGETARCH:-amd
 
 # uv (Python toolchains and tools)
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.14
+ARG UV_VERSION=0.13.15
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
  && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${a}-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.12.6
+ARG MISE_VERSION=2026.12.7
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -86,7 +86,7 @@ ARG FLUX_VERSION=2.10.2
 # renovate: datasource=github-releases depName=getsops/sops
 ARG SOPS_VERSION=3.13.3
 # renovate: datasource=github-releases depName=mikefarah/yq
-ARG YQ_VERSION=4.54.3
+ARG YQ_VERSION=4.55.1
 RUN arch="${TARGETARCH:-amd64}" \
  && curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${arch}/kubectl" \
  && curl -fsSL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-${arch}.tar.gz" \
@@ -103,13 +103,13 @@ RUN arch="${TARGETARCH:-amd64}" \
 # renovate: datasource=npm depName=bb-app
 ARG BB_VERSION=0.52.0
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.21.1
+ARG PASEO_VERSION=0.21.2
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.341
+ARG CLAUDE_CODE_VERSION=2.1.346
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION=0.177.1
+ARG CODEX_VERSION=0.177.4
 # npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
       --allow-scripts=better-sqlite3,esbuild,msgpackr-extract,node-pty \
