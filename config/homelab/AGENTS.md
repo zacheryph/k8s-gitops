@@ -1,5 +1,5 @@
 # Homelab agent instructions
 
-- For homelab infrastructure work, use the current GitOps checkout when one is available. The usual checkout on this host is `~/src/k8s-gitops`. Read its `CLAUDE.md` for repository conventions and use `task validate` for offline manifest validation.
-- The repository manages the `k0s-inwin` cluster. Before issuing live commands, check which kubeconfig context targets it and pass that context explicitly. The repository's `task kubeconfig` uses the name `k0s-cluster`.
-- Keep persistent cluster changes in GitOps. Flux reconciles changes merged to `main`. Use the `homelab-flux-triage` skill to investigate live reconciliation and workload failures.
+- You run inside the k0s homelab cluster. Plain `kubectl` and `flux` use the installed `homelab-in-cluster` context. Start with the default context for live checks.
+- In Paseo, the mounted `development:paseo` service account can read cluster resources and pod logs. It has no access to Secrets or pod exec. If `kubectl` falls back to localhost, run `config/homelab/install.sh` from the permanent GitOps checkout inside the pod.
+- Keep persistent cluster changes in GitOps. Use the active `k8s-gitops` checkout or look in `~/src/k8s-gitops`. Follow its root `AGENTS.md` for repo changes and use the `homelab-flux-triage` skill for live Flux failures.

@@ -1,19 +1,18 @@
-# Homelab agent configuration
+# In-cluster homelab agent configuration
 
-On the homelab host, run this from a permanent checkout of `k8s-gitops` and start a new agent session.
+Run this **inside the homelab agent pod** from a permanent checkout of `k8s-gitops`, then start a new agent session to load the instructions.
 
 ```sh
 ./config/homelab/install.sh
+kubectl get pods -n development
 ```
 
-| Destination | Instructions | Skill links |
+The installer requires `kubectl` and the pod's mounted service-account token, namespace, and CA. It adds and selects `homelab-in-cluster` in `~/.kube/config` or the single file named by `KUBECONFIG`, keeping other contexts available. The context uses the internal Kubernetes API, defaults to the pod's namespace, and reads the token from its mounted file as Kubernetes rotates it. Access follows the pod's existing RBAC. For a machine outside the cluster, see [cluster provisioning](../../README.md#cluster-provisioning) and the repo's `task kubeconfig`.
+
+| Client | Instructions | Skills |
 | --- | --- | --- |
-| Shared | `~/.agents/AGENTS.md` | `~/.agents/skills/<name>` |
-| Codex | `~/.codex/AGENTS.md` | `~/.codex/skills/<name>` |
-| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/<name>` |
+| Shared | `~/.agents/AGENTS.md` | `~/.agents/skills/` |
+| Codex | `~/.codex/AGENTS.md` | `~/.codex/skills/` |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` |
 
-All instruction links point to [AGENTS.md](AGENTS.md), and each skill link points to its directory under [skills/](skills/). Codex and Pi discover skills through the shared path. Codex reads the Codex instruction link, and Claude Code reads the Claude instruction link.
-
-Changes to existing instructions and skills are available through their links after a Git update. Rerun the installer to link new skills. It checks for conflicting paths before creating links and can be run again after a successful install.
-
-Cloning the repo on another machine leaves the bundle inactive. Installation is per user and applies across that user's projects.
+These links point to [AGENTS.md](AGENTS.md) and the directories under [skills/](skills/). The installer leaves conflicting instruction and skill paths in place. Rerun it to link newly added skills.
