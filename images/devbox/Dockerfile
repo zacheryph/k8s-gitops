@@ -53,7 +53,7 @@ RUN curl -fsSL "https://dl.google.com/go/go${GO_VERSION}.linux-${TARGETARCH:-amd
 
 # uv (Python toolchains and tools)
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.15
+ARG UV_VERSION=0.13.17
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
  && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${a}-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.12.7
+ARG MISE_VERSION=2026.12.10
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -69,7 +69,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
 
 # GitHub CLI
 # renovate: datasource=github-releases depName=cli/cli
-ARG GH_VERSION=2.107.0
+ARG GH_VERSION=2.108.0
 RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH:-amd64}.tar.gz" \
     | tar -xz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' '*/share/man' \
  && mkdir -p /usr/local/libexec \
@@ -78,7 +78,7 @@ RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_$
 
 # Cluster tooling: kubectl, helm, flux, sops, yq
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION=1.37.4
+ARG KUBECTL_VERSION=1.38.0
 # renovate: datasource=github-releases depName=helm/helm
 ARG HELM_VERSION=4.3.3
 # renovate: datasource=github-releases depName=fluxcd/flux2
@@ -101,13 +101,13 @@ RUN arch="${TARGETARCH:-amd64}" \
 # Paseo and the agent CLIs it drives. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.21.3
+ARG PASEO_VERSION=0.21.5
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.346
+ARG CLAUDE_CODE_VERSION=2.1.351
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION=0.177.4
+ARG CODEX_VERSION=0.178.0
 # npm 11 requires an explicit allowlist for native dependency install hooks.
 RUN npm install -g --no-fund --no-audit \
       --allow-scripts=esbuild,msgpackr-extract,node-pty \
