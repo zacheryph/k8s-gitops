@@ -25,7 +25,7 @@ spec:
           app:
             image:
               repository: ghcr.io/zacheryph/oidc-policy-controller
-              tag: sha-fdf530ff7ec9f945ef6accbe315c5ad821f21d86@sha256:c472943a0384b208ff6b69ebf4c0cc346ed27333111eafaaffe4684410db35c9
+              tag: sha-9f012337bd4a86d48fb2c23619b2f81aa08aaa85@sha256:51bf965bd4f0dc8d676b9161c1b49f64eb8a72caf81c7a882fa8d7a3fa731718
             env:
               - name: OIDC_ISSUER_URL
                 value: ${OIDC_ISSUER_URL}
