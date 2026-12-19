@@ -52,6 +52,16 @@
   customManagers: [
     {
       customType: "regex",
+      description: "Process Knative release manifests with knative-v tags",
+      managerFilePatterns: ["/(core|platform)/knative[^/]*\\/.*\\.yaml$/"],
+      matchStrings: [
+        "https:\\/\\/github.com\\/(?<depName>\\S+?\\/\\S+?)\\/releases\\/download\\/knative-(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\/\\S+",
+      ],
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^knative-(?<version>v\\d+\\.\\d+\\.\\d+)$",
+    },
+    {
+      customType: "regex",
       description: "Process GitHub download dependencies in YAML files",
       managerFilePatterns: ["/\\.yaml$/"],
       matchStrings: [

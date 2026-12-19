@@ -43,6 +43,14 @@ resources:
 - postgresql.yaml
 - kafka.yaml
 - security.yaml
+- knative-operator.yaml
+- knative-gateway.yaml
+- knative-serving.yaml
+- knative-eventing.yaml
+- tekton-pipelines.yaml
+- knative-functions.yaml
+- knative-redis-sink.yaml
+- knative-observability.yaml
 - services-automation.yaml
 - services-development.yaml
 - services-general.yaml

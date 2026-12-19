@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- monitors.yaml
+- https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-broker-prometheus-operator.yaml
+- https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-channel-prometheus-operator.yaml
+- https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-controller-prometheus-operator.yaml
+- https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-source-prometheus-operator.yaml
+- https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-sink-prometheus-operator.yaml

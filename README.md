@@ -16,7 +16,7 @@ bootstrap/          Flux bootstrap and the reconciliation dependency graph
 
 1. **`core/`** — Cluster infrastructure: cert-manager, Longhorn (storage), MetalLB (load balancing), k8tz, reloader, external-snapshotter, plus operators (CloudNativePG, Dragonfly, Grafana operator, Strimzi Kafka) and a read-only ServiceAccount for cluster introspection.
 
-2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Alloy monitoring stack, Pocket ID (OIDC), ExternalDNS (AdGuard Home + Cloudflare).
+2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Alloy monitoring stack, Pocket ID (OIDC), ExternalDNS (AdGuard Home + Cloudflare), and [Knative Serving, Eventing and Functions](platform/knative/README.md).
 
 3. **`services/<group>/`** — One Flux Kustomization per group. All five groups rely on `cluster-secrets`, `gateway`, and `repositories`. Each lists its additional dependencies in `bootstrap/services-*.yaml`.
    - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS, OpenClaw

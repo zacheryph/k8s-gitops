@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: knative-functions
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/knative/functions
+  dependsOn:
+  - name: knative-serving
+  - name: knative-eventing
+  - name: tekton-pipelines
+  timeout: 15m
+  wait: true
