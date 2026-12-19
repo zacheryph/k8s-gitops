@@ -36,7 +36,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
 
 # Bun
 # renovate: datasource=github-releases depName=oven-sh/bun extractVersion=^bun-v(?<version>.+)$
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=aarch64;; esac \
  && curl -fsSLo /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-${a}.zip" \
  && unzip -j /tmp/bun.zip -d /usr/local/bin \
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.12.11
+ARG MISE_VERSION=2026.12.12
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -105,7 +105,7 @@ ARG PASEO_VERSION=0.21.6
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION=2.1.352
+ARG CLAUDE_CODE_VERSION=2.1.353
 # renovate: datasource=npm depName=@openai/codex
 ARG CODEX_VERSION=0.179.0
 # npm 11 requires an explicit allowlist for native dependency install hooks.
