@@ -61,7 +61,7 @@ RUN case "${TARGETARCH:-amd64}" in amd64) a=x86_64;; arm64) a=aarch64;; esac \
 
 # mise: install any other language or CLI into $HOME at runtime
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=2026.12.12
+ARG MISE_VERSION=2026.12.13
 RUN case "${TARGETARCH:-amd64}" in amd64) a=x64;; arm64) a=arm64;; esac \
  && curl -fsSLo /usr/local/bin/mise "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${a}" \
  && chmod +x /usr/local/bin/mise \
@@ -101,7 +101,7 @@ RUN arch="${TARGETARCH:-amd64}" \
 # Paseo and the agent CLIs it drives. These are the image's copies; a newer one
 # installed with `npm i -g` at runtime lands in ~/.local and takes precedence.
 # renovate: datasource=npm depName=@getpaseo/cli
-ARG PASEO_VERSION=0.21.6
+ARG PASEO_VERSION=0.22.0
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
 ARG PI_VERSION=1.10.0
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
