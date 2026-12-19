@@ -45,7 +45,7 @@ spec:
   # field overrides `tag` entirely, so it must stay unset.
   image:
     repository: ghcr.io/openclaw/openclaw
-    tag: "2026.12.9@sha256:c5cd8c33e6d8e05c6144a554450061dd3794821bddd1e50d8f613ec88c683be3"
+    tag: "2026.12.16@sha256:66683153cbaeca24ef0ffcacffd189b4a106747830ef6ee3bf5a7d7a53588dfa"
   envFrom:
     - secretRef:
         name: openclaw-api-keys
