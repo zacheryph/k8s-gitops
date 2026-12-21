@@ -64,7 +64,8 @@ To move an app to a smaller Longhorn PVC while updating its GitOps declaration,
 use [`scripts/downsize-volume`](scripts/downsize-volume) and follow the
 [volume downsizing runbook](docs/volume-downsize.md).
 
-The cleanup for Crossplane, Purko, ZeroClaw, Mattermost, and ErsatzTV is documented in the [service retirement record](docs/service-retirement.md).
+For retiring services and verifying cleanup of retained resources, follow the
+[service retirement runbook](docs/service-retirement.md).
 
 ```sh
 # Validate a component renders
