@@ -11,6 +11,7 @@ spec:
   path: ./platform/monitoring/prometheus-stack
   dependsOn:
   - name: cluster-secrets
+  - name: external-secrets-stores
   - name: longhorn
   - name: gateway
   wait: true
