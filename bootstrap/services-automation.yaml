@@ -15,7 +15,6 @@ spec:
   - name: gateway
   - name: hardware-config
   - name: longhorn
-  - name: openclaw-operator
   - name: postgresql
   - name: repositories
   - name: security

@@ -9,6 +9,5 @@ resources:
   - home-assistant.yaml
   - neolink.yaml
   - zwave-js.yaml
-  - openclaw.yaml
 components:
 - ../../components/helmrelease-defaults
