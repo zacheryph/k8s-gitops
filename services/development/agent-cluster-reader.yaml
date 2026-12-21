@@ -141,7 +141,6 @@ rules:
   - deviceplugin.intel.com
   - infra.contrib.fluxcd.io
   - tailscale.com
-  - openclaw.rocks
   resources:
   - '*'
   verbs:
@@ -162,6 +161,3 @@ subjects:
 - kind: ServiceAccount
   name: paseo
   namespace: development
-- kind: ServiceAccount
-  name: openclaw
-  namespace: automation

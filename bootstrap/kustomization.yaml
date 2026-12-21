@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
 - flux-system
 - service-retirement.yaml
+- retire-openclaw.yaml
 - cluster-secrets.yaml
 - tailscale.yaml
 - cert-manager.yaml
@@ -17,7 +18,6 @@ resources:
 - metallb-config.yaml
 - autopilot.yaml
 - k8tz.yaml
-- openclaw-operator.yaml
 - reloader.yaml
 - snapshot-controller.yaml
 - tofu-controller.yaml

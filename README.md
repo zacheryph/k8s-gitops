@@ -19,7 +19,7 @@ bootstrap/          Flux bootstrap and the reconciliation dependency graph
 2. **`platform/`** — Shared services: PostgreSQL 18 (CNPG), Kafka (Strimzi), Garage (S3-compatible object storage), Envoy Gateway + Gateway API, Prometheus/Grafana/Loki/Alloy monitoring stack, Pocket ID (OIDC), ExternalDNS (AdGuard Home + Cloudflare).
 
 3. **`services/<group>/`** — One Flux Kustomization per group. All five groups rely on `cluster-secrets`, `gateway`, and `repositories`. Each lists its additional dependencies in `bootstrap/services-*.yaml`.
-   - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS, OpenClaw
+   - `automation/` — Home Assistant, Frigate NVR, Z-Wave JS
    - `development/` — Forgejo and Paseo
    - `general/` — Vaultwarden, Actual Budget
    - `immich/` — Immich photo management
