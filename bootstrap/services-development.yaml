@@ -12,6 +12,7 @@ spec:
   dependsOn:
   - name: cluster-secrets
   - name: gateway
+  - name: external-secrets-stores
   - name: longhorn
   - name: postgresql
   - name: repositories

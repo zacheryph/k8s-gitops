@@ -72,6 +72,17 @@ spec:
         memory: 512Mi
 
     gitea:
+      additionalConfigFromEnvs:
+        - name: FORGEJO__mailer__USER
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-smtp
+              key: SMTP_USERNAME
+        - name: FORGEJO__mailer__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-smtp
+              key: SMTP_PASSWORD
       admin:
         email: ${USER_EMAIL}
         username: ${USER_USERNAME}
@@ -102,8 +113,6 @@ spec:
           PROTOCOL: smtp+starttls
           SMTP_ADDR: ${SMTP_HOSTNAME}
           SMTP_PORT: ${SMTP_PORT}
-          USER: ${SMTP_USERNAME}
-          PASSWD: ${SMTP_PASSWORD}
         migrations:
           ALLOWED_DOMAINS: "github.com,*.github.com,gitlab.com,*.gitlab.com"
         repository:
@@ -118,3 +127,26 @@ spec:
       parentRefs:
         - name: external
           namespace: gateway
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/smtp.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-smtp
+  namespace: development
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: forgejo-smtp
+    creationPolicy: Owner
+  data:
+  - secretKey: SMTP_USERNAME
+    remoteRef:
+      key: smtp/SMTP_USERNAME
+  - secretKey: SMTP_PASSWORD
+    remoteRef:
+      key: smtp/SMTP_PASSWORD
