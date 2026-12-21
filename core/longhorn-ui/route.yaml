@@ -24,3 +24,27 @@ spec:
       - path:
           type: PathPrefix
           value: /
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/oidc-longhorn. Lives in the longhorn-ui scope (not longhorn) so
+# storage does not depend on External Secrets.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: longhorn-ui-oidc-credentials
+  namespace: longhorn-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: longhorn-ui-oidc-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: client-id
+    remoteRef:
+      key: oidc-longhorn/OIDC_LONGHORN_CLIENT_ID
+  - secretKey: client-secret
+    remoteRef:
+      key: oidc-longhorn/OIDC_LONGHORN_CLIENT_SECRET

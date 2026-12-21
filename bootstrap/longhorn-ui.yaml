@@ -11,6 +11,7 @@ spec:
   dependsOn:
   - name: security
   - name: longhorn
+  - name: external-secrets-stores
   path: ./core/longhorn-ui
   wait: true
   timeout: 5m
