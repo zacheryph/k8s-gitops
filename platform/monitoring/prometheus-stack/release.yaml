@@ -1,23 +1,47 @@
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 ---
-apiVersion: v1
-kind: Secret
-type: Opaque
+# 1Password: homelab-k8s/oidc-alertmanager.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: alertmanager-oidc-credentials
-stringData:
-  client-id: ${OIDC_ALERTMANAGER_CLIENT_ID}
-  client-secret: ${OIDC_ALERTMANAGER_CLIENT_SECRET}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: alertmanager-oidc-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: client-id
+    remoteRef:
+      key: oidc-alertmanager/OIDC_ALERTMANAGER_CLIENT_ID
+  - secretKey: client-secret
+    remoteRef:
+      key: oidc-alertmanager/OIDC_ALERTMANAGER_CLIENT_SECRET
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/oidc-prometheus.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: prometheus-oidc-credentials
-stringData:
-  client-id: ${OIDC_PROMETHEUS_CLIENT_ID}
-  client-secret: ${OIDC_PROMETHEUS_CLIENT_SECRET}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: prometheus-oidc-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: client-id
+    remoteRef:
+      key: oidc-prometheus/OIDC_PROMETHEUS_CLIENT_ID
+  - secretKey: client-secret
+    remoteRef:
+      key: oidc-prometheus/OIDC_PROMETHEUS_CLIENT_SECRET
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
