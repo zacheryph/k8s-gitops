@@ -35,16 +35,27 @@ spec:
       parameters:
         barmanObjectName: b2
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/b2-backups. B2 application key restricted to ${BACKUP_B2_BUCKET}, prefix cnpg/.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: cnpg-b2-credentials
-stringData:
-  # B2 application key restricted to ${BACKUP_B2_BUCKET}, prefix cnpg/.
-  ACCESS_KEY_ID: ${CNPG_B2_KEY_ID}
-  ACCESS_SECRET_KEY: ${CNPG_B2_APPLICATION_KEY}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: cnpg-b2-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: ACCESS_KEY_ID
+    remoteRef:
+      key: b2-backups/CNPG_B2_KEY_ID
+  - secretKey: ACCESS_SECRET_KEY
+    remoteRef:
+      key: b2-backups/CNPG_B2_APPLICATION_KEY
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/barmancloud.cnpg.io/objectstore_v1.json
 apiVersion: barmancloud.cnpg.io/v1
