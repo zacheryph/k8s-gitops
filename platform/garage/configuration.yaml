@@ -29,12 +29,27 @@ data:
     [admin]
     api_bind_addr = "[::]:3903"
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/garage. RPC secret must never change.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: garage-secret
-stringData:
-  GARAGE_ADMIN_TOKEN: "${GARAGE_ADMIN_TOKEN}"
-  GARAGE_METRICS_TOKEN: "${GARAGE_METRICS_TOKEN}"
-  GARAGE_RPC_SECRET: "${GARAGE_RPC_SECRET}"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: garage-secret
+    creationPolicy: Owner
+  data:
+  - secretKey: GARAGE_ADMIN_TOKEN
+    remoteRef:
+      key: garage/GARAGE_ADMIN_TOKEN
+  - secretKey: GARAGE_METRICS_TOKEN
+    remoteRef:
+      key: garage/GARAGE_METRICS_TOKEN
+  - secretKey: GARAGE_RPC_SECRET
+    remoteRef:
+      key: garage/GARAGE_RPC_SECRET
