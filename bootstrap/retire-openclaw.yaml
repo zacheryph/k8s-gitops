@@ -196,12 +196,12 @@ subjects:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: retire-openclaw
+  name: retire-openclaw-retry
   namespace: flux-system
 spec:
   # Keep the completed Job as a receipt until the cleanup manifest is removed.
   backoffLimit: 2
-  activeDeadlineSeconds: 2700
+  activeDeadlineSeconds: 10800
   template:
     spec:
       serviceAccountName: retire-openclaw
@@ -286,7 +286,7 @@ spec:
                       time.sleep(5)
                   raise TimeoutError(description)
 
-              def delete(path):
+              def delete(path, timeout=600):
                   obj = api(path)
                   if obj is None:
                       return
@@ -297,7 +297,7 @@ spec:
                           "propagationPolicy": "Foreground",
                           "preconditions": {"uid": obj["metadata"]["uid"]},
                       })
-                  wait_for(path + " to disappear", lambda: api(path) is None)
+                  wait_for(path + " to disappear", lambda: api(path) is None, timeout=timeout)
 
               def automation_retired():
                   scope = api(KUSTOMIZATIONS + "services-automation")
@@ -360,7 +360,9 @@ spec:
                   if backup_volume and (backup_volume["spec"]["volumeName"] != VOLUME
                                         or backup_volume["spec"]["backupTargetName"] != "default"):
                       raise RuntimeError("Backup volume does not match OpenClaw storage")
-                  delete(BACKUP_VOLUME)
+                  # Longhorn's S3 driver deletes backup blocks individually.
+                  # Allow the ongoing remote deletion up to two hours to finish.
+                  delete(BACKUP_VOLUME, timeout=7200)
                   synced_at = backup_target()["status"]["lastSyncedAt"]
                   wait_for("a fresh backup target sync", lambda: (
                       backup_target()["status"]["lastSyncedAt"] > synced_at), timeout=900)
