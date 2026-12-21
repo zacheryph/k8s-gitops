@@ -14,15 +14,27 @@ spec:
       storage: 4Gi
   storageClassName: longhorn
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/oidc-sonarr.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: sonarr-oidc-credentials
-stringData:
-  client-id: ${OIDC_SONARR_CLIENT_ID}
-  client-secret: ${OIDC_SONARR_CLIENT_SECRET}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: sonarr-oidc-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: client-id
+    remoteRef:
+      key: oidc-sonarr/OIDC_SONARR_CLIENT_ID
+  - secretKey: client-secret
+    remoteRef:
+      key: oidc-sonarr/OIDC_SONARR_CLIENT_SECRET
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
