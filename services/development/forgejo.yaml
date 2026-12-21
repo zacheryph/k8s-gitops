@@ -74,6 +74,11 @@ spec:
 
     gitea:
       additionalConfigFromEnvs:
+        - name: FORGEJO__database__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-database
+              key: PASSWD
         - name: FORGEJO__mailer__USER
           valueFrom:
             secretKeyRef:
@@ -85,9 +90,8 @@ spec:
               name: forgejo-smtp
               key: SMTP_PASSWORD
       admin:
+        existingSecret: forgejo-admin
         email: ${USER_EMAIL}
-        username: ${USER_USERNAME}
-        password: ${SERVICES_INIT_PASSWORD}
         passwordMode: initialOnlyNoReset
       config:
         database:
@@ -95,7 +99,6 @@ spec:
           HOST: ${POSTGRES_HOSTNAME}
           NAME: forgejo
           USER: forgejo
-          PASSWD: ${POSTGRES_FORGEJO_PASSWORD}
           SCHEMA: public
         cache:
           ADAPTER: memory
@@ -151,3 +154,47 @@ spec:
   - secretKey: SMTP_PASSWORD
     remoteRef:
       key: smtp/SMTP_PASSWORD
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/forgejo. Username stays a Flux ${USER_USERNAME} substitution.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-admin
+  namespace: development
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: forgejo-admin
+    creationPolicy: Owner
+    template:
+      data:
+        username: ${USER_USERNAME}
+        password: "{{ .password }}"
+  data:
+  - secretKey: password
+    remoteRef:
+      key: forgejo/SERVICES_INIT_PASSWORD
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/postgres-roles.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-database
+  namespace: development
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: forgejo-database
+    creationPolicy: Owner
+  data:
+  - secretKey: PASSWD
+    remoteRef:
+      key: postgres-roles/POSTGRES_FORGEJO_PASSWORD
