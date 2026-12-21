@@ -11,6 +11,7 @@ spec:
   path: ./platform/monitoring/metrics-exporters
   dependsOn:
   - name: cluster-secrets
+  - name: external-secrets-stores
   - name: prometheus-stack
   wait: true
   timeout: 5m
