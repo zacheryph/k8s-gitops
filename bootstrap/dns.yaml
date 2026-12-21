@@ -12,5 +12,6 @@ spec:
   dependsOn:
   - name: cluster-secrets
   - name: gateway
+  - name: external-secrets-stores
   wait: true
   timeout: 5m
