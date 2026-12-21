@@ -11,6 +11,7 @@ spec:
   path: ./platform/garage
   dependsOn:
   - name: cluster-secrets
+  - name: external-secrets-stores
   - name: repositories
   - name: longhorn
   - name: gateway
