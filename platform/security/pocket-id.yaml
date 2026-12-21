@@ -50,7 +50,11 @@ spec:
                     name: pocket-id-credentials
                     key: MAXMIND_LICENSE_KEY
               KEYS_STORAGE: database
-              ENCRYPTION_KEY: "${POCKETID_ENCRYPTION_KEY}"
+              ENCRYPTION_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: pocket-id-credentials
+                    key: ENCRYPTION_KEY
               LOG_JSON: "true"
               METRICS_ENABLED: "true"
               OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
@@ -155,6 +159,9 @@ spec:
     name: pocket-id-credentials
     creationPolicy: Owner
   data:
+  - secretKey: ENCRYPTION_KEY
+    remoteRef:
+      key: pocket-id/POCKETID_ENCRYPTION_KEY
   - secretKey: MAXMIND_LICENSE_KEY
     remoteRef:
       key: maxmind/MAXMIND_LICENSE_KEY
