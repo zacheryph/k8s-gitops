@@ -24,14 +24,18 @@ spec:
     controllers:
       app:
         annotations:
-          secret.reloader.stakater.com/reload: vaultwarden-smtp
+          secret.reloader.stakater.com/reload: vaultwarden-smtp,vaultwarden-credentials
         containers:
           app:
             image:
               repository: ghcr.io/dani-garcia/vaultwarden
               tag: 1.38.0-alpine@sha256:2a74f1a9c84a5c51a516e506628b0ceadc4b86d59612857a724f4a0f91aa9707
             env:
-              ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+              ADMIN_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultwarden-credentials
+                    key: ADMIN_TOKEN
               DOMAIN: https://warden.${CLUSTER_DOMAIN}
               SIGNUPS_ALLOWED: "false"
               SMTP_HOST: ${SMTP_HOSTNAME}
@@ -49,7 +53,11 @@ spec:
                     key: SMTP_PASSWORD
               SMTP_SECURITY: ${SMTP_SECURITY}
               SMTP_PORT: "${SMTP_PORT}"
-              DATABASE_URL: postgresql://vaultwarden:${POSTGRES_VAULTWARDEN_PASSWORD}@${POSTGRES_ADDRESS}
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultwarden-credentials
+                    key: DATABASE_URL
 
     service:
       app:
@@ -90,3 +98,31 @@ spec:
   - secretKey: SMTP_PASSWORD
     remoteRef:
       key: smtp/SMTP_PASSWORD
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/vaultwarden (ADMIN_TOKEN) and homelab-k8s/postgres-roles (DB password).
+# The DB host stays a Flux ${POSTGRES_ADDRESS} substitution.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: vaultwarden-credentials
+  namespace: vaultwarden
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: vaultwarden-credentials
+    creationPolicy: Owner
+    template:
+      data:
+        ADMIN_TOKEN: "{{ .ADMIN_TOKEN }}"
+        DATABASE_URL: "postgresql://vaultwarden:{{ .db_password }}@${POSTGRES_ADDRESS}"
+  data:
+  - secretKey: ADMIN_TOKEN
+    remoteRef:
+      key: vaultwarden/VAULTWARDEN_ADMIN_TOKEN
+  - secretKey: db_password
+    remoteRef:
+      key: postgres-roles/POSTGRES_VAULTWARDEN_PASSWORD
