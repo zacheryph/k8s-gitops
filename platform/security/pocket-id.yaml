@@ -29,6 +29,8 @@ spec:
       main:
         strategy: Recreate
         type: deployment
+        annotations:
+          secret.reloader.stakater.com/reload: pocket-id-credentials
         containers:
           app:
             image:
@@ -42,7 +44,11 @@ spec:
               EMAIL_VERIFICATION: "required"
               EMAIL_LOGIN_NOTIFICATION_ENABLED: "true"
               GEOLITE_DB_PATH: /data/GeoLite2-City.mmdb
-              MAXMIND_LICENSE_KEY: "${MAXMIND_LICENSE_KEY}"
+              MAXMIND_LICENSE_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: pocket-id-credentials
+                    key: MAXMIND_LICENSE_KEY
               KEYS_STORAGE: database
               ENCRYPTION_KEY: "${POCKETID_ENCRYPTION_KEY}"
               LOG_JSON: "true"
@@ -53,8 +59,16 @@ spec:
               SMTP_FROM: "pocket-id@${CLUSTER_DOMAIN}"
               SMTP_HOST: "${SMTP_HOSTNAME}"
               SMTP_PORT: "${SMTP_PORT}"
-              SMTP_USER: "${SMTP_USERNAME}"
-              SMTP_PASSWORD: "${SMTP_PASSWORD}"
+              SMTP_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: pocket-id-credentials
+                    key: SMTP_USER
+              SMTP_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: pocket-id-credentials
+                    key: SMTP_PASSWORD
               TRUST_PROXY: "true"
               UPLOAD_PATH: /data/uploads
             probes:
@@ -125,3 +139,28 @@ spec:
             subPath: config
           - path: /data
             subPath: data
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/smtp (SMTP_*) and homelab-k8s/maxmind.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pocket-id-credentials
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: pocket-id-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: MAXMIND_LICENSE_KEY
+    remoteRef:
+      key: maxmind/MAXMIND_LICENSE_KEY
+  - secretKey: SMTP_USER
+    remoteRef:
+      key: smtp/SMTP_USERNAME
+  - secretKey: SMTP_PASSWORD
+    remoteRef:
+      key: smtp/SMTP_PASSWORD
