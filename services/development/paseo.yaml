@@ -1,27 +1,49 @@
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 # Paseo runs in its own devbox pod with an independent home.
 # Browser access: https://paseo.${CLUSTER_DOMAIN}, protected by Envoy OIDC
 # and Paseo's daemon password. No public DNS annotation or Tailscale Ingress.
 ---
-apiVersion: v1
-kind: Secret
-type: Opaque
+# 1Password: homelab-k8s/paseo.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: paseo-credentials
   namespace: development
-stringData:
-  password: ${PASEO_PASSWORD}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: paseo-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: password
+    remoteRef:
+      key: paseo/PASEO_PASSWORD
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/oidc-paseo.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: paseo-oidc-credentials
   namespace: development
-stringData:
-  client-id: ${OIDC_PASEO_CLIENT_ID}
-  client-secret: ${OIDC_PASEO_CLIENT_SECRET}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: paseo-oidc-credentials
+    creationPolicy: Owner
+  data:
+  - secretKey: client-id
+    remoteRef:
+      key: oidc-paseo/OIDC_PASEO_CLIENT_ID
+  - secretKey: client-secret
+    remoteRef:
+      key: oidc-paseo/OIDC_PASEO_CLIENT_SECRET
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json
 apiVersion: v1
