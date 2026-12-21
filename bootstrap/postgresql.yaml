@@ -12,6 +12,7 @@ spec:
   dependsOn:
   - name: database-namespace
   - name: operators-database
+  - name: external-secrets-stores
   - name: longhorn
   - name: prometheus-stack
   timeout: 15m
