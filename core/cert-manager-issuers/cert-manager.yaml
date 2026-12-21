@@ -1,13 +1,23 @@
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 ---
-apiVersion: v1
-kind: Secret
-type: Opaque
+# 1Password: homelab-k8s/cloudflare, field CERT_MANAGER_CLOUDFLARE_TOKEN.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
-  namespace: cert-manager
   name: cloudflare-token
-stringData:
-  token: ${CERT_MANAGER_CLOUDFLARE_TOKEN}
+  namespace: cert-manager
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: cloudflare-token
+    creationPolicy: Owner
+  data:
+  - secretKey: token
+    remoteRef:
+      key: cloudflare/CERT_MANAGER_CLOUDFLARE_TOKEN
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/clusterissuer_v1.json
 apiVersion: cert-manager.io/v1
