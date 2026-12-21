@@ -10,6 +10,7 @@ metadata:
 spec:
   dependsOn:
   - name: longhorn
+  - name: external-secrets-stores
   path: ./core/longhorn-backup
   wait: true
   timeout: 5m
