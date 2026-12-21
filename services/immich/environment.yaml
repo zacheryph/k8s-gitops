@@ -1,19 +1,32 @@
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 ---
-apiVersion: v1
-kind: Secret
-type: Opaque
+# 1Password: homelab-k8s/postgres-roles (DB_PASSWORD). The other keys are non-secret config.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: immich-config
-stringData:
-  DB_HOSTNAME: ${POSTGRES_HOSTNAME}
-  DB_PORT: "5432"
-  DB_USERNAME: immich
-  DB_PASSWORD: ${POSTGRES_IMMICH_PASSWORD}
-  DB_DATABASE_NAME: immich
-  DB_VECTOR_EXTENSION: pgvector
-  REDIS_HOSTNAME: dragonfly.immich.svc
-  REDIS_PORT: "6379"
-  IMMICH_SERVER_URL: http://immich-server.immich.svc:2283
-  IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning.immich.svc:3003
-  TRANSFORMERS_CACHE: /usr/src/app/.transformers_cache
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: immich-config
+    creationPolicy: Owner
+    template:
+      data:
+        DB_HOSTNAME: ${POSTGRES_HOSTNAME}
+        DB_PORT: "5432"
+        DB_USERNAME: immich
+        DB_PASSWORD: "{{ .db_password }}"
+        DB_DATABASE_NAME: immich
+        DB_VECTOR_EXTENSION: pgvector
+        REDIS_HOSTNAME: dragonfly.immich.svc
+        REDIS_PORT: "6379"
+        IMMICH_SERVER_URL: http://immich-server.immich.svc:2283
+        IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning.immich.svc:3003
+        TRANSFORMERS_CACHE: /usr/src/app/.transformers_cache
+  data:
+  - secretKey: db_password
+    remoteRef:
+      key: postgres-roles/POSTGRES_IMMICH_PASSWORD

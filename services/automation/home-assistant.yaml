@@ -33,13 +33,19 @@ spec:
     controllers:
       app:
         strategy: Recreate
+        annotations:
+          secret.reloader.stakater.com/reload: home-assistant-database
         containers:
           app:
             image:
               repository: homeassistant/home-assistant
               tag: 2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
             env:
-              DATABASE_URL: postgresql://home_assistant:${POSTGRES_HOME_ASSISTANT_PASSWORD}@${POSTGRES_ADDRESS}/home_assistant
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: home-assistant-database
+                    key: DATABASE_URL
             resources:
               requests:
                 cpu: 100m
@@ -68,3 +74,25 @@ spec:
         existingClaim: home-assistant-config
       tmp:
         type: emptyDir
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/postgres-roles. The DB host stays a Flux ${POSTGRES_ADDRESS} substitution.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: home-assistant-database
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: home-assistant-database
+    creationPolicy: Owner
+    template:
+      data:
+        DATABASE_URL: "postgresql://home_assistant:{{ .db_password }}@${POSTGRES_ADDRESS}/home_assistant"
+  data:
+  - secretKey: db_password
+    remoteRef:
+      key: postgres-roles/POSTGRES_HOME_ASSISTANT_PASSWORD

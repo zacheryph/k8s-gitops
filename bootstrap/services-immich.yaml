@@ -11,6 +11,7 @@ spec:
   path: ./services/immich
   dependsOn:
   - name: cluster-secrets
+  - name: external-secrets-stores
   - name: gateway
   - name: hardware-config
   - name: operators-database
