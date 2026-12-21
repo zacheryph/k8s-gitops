@@ -10,4 +10,5 @@ metadata:
 spec:
   dependsOn:
   - name: cluster-secrets
+  - name: external-secrets-stores
   path: ./core/tailscale

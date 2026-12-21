@@ -7,18 +7,32 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/tailscale.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: tailscale-operator-values
   namespace: tailscale
-  labels:
-    reconcile.fluxcd.io/watch: Enabled
-type: Opaque
-stringData:
-  clientId: "${TAILSCALE_OAUTH_CLIENT_ID}"
-  clientSecret: "${TAILSCALE_OAUTH_CLIENT_SECRET}"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: tailscale-operator-values
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+  data:
+  - secretKey: clientId
+    remoteRef:
+      key: tailscale/TAILSCALE_OAUTH_CLIENT_ID
+  - secretKey: clientSecret
+    remoteRef:
+      key: tailscale/TAILSCALE_OAUTH_CLIENT_SECRET
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/helmrepository_v1.json
 apiVersion: source.toolkit.fluxcd.io/v1
