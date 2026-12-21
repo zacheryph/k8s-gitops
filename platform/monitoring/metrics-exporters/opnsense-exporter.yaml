@@ -1,16 +1,32 @@
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 ---
-apiVersion: v1
-kind: Secret
-type: Opaque
+# 1Password: homelab-k8s/opnsense. The host stays a Flux ${OPNSENSE_HOST} substitution.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: opnsense-exporter
   namespace: monitoring
-stringData:
-  host: ${OPNSENSE_HOST}
-  protocol: "https"
-  api-key: ${OPNSENSE_API_KEY}
-  api-secret: ${OPNSENSE_API_SECRET}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: opnsense-exporter
+    creationPolicy: Owner
+    template:
+      data:
+        host: ${OPNSENSE_HOST}
+        protocol: "https"
+        api-key: "{{ .api_key }}"
+        api-secret: "{{ .api_secret }}"
+  data:
+  - secretKey: api_key
+    remoteRef:
+      key: opnsense/OPNSENSE_API_KEY
+  - secretKey: api_secret
+    remoteRef:
+      key: opnsense/OPNSENSE_API_SECRET
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/apps/deployment_v1.json
 apiVersion: apps/v1
