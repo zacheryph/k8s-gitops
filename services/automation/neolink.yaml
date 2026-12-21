@@ -13,6 +13,8 @@ spec:
   values:
     controllers:
       app:
+        annotations:
+          secret.reloader.stakater.com/reload: neolink-config
         containers:
           app:
             image:
@@ -32,26 +34,44 @@ spec:
             port: 8554
     persistence:
       config:
-        type: configMap
+        type: secret
         name: neolink-config
         globalMounts:
           - path: /etc/neolink.toml
             subPath: neolink.toml
             readOnly: true
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/configmap.json
-apiVersion: v1
-kind: ConfigMap
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/neolink-camera. The camera address stays a Flux
+# ${CAMERA_REOLINK_E1_ADDRESS} substitution.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: neolink-config
-data:
-  neolink.toml: |
-    bind = "0.0.0.0"
-    bind_port = 8554
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: neolink-config
+    creationPolicy: Owner
+    template:
+      data:
+        neolink.toml: |
+          bind = "0.0.0.0"
+          bind_port = 8554
 
-    [[cameras]]
-    name = "reolink-e1"
-    push_notifications = false
-    username = "${CAMERA_REOLINK_E1_USERNAME}"
-    password = "${CAMERA_REOLINK_E1_PASSWORD}"
-    address = "${CAMERA_REOLINK_E1_ADDRESS}"
+          [[cameras]]
+          name = "reolink-e1"
+          push_notifications = false
+          username = "{{ .username }}"
+          password = "{{ .password }}"
+          address = "${CAMERA_REOLINK_E1_ADDRESS}"
+  data:
+  - secretKey: username
+    remoteRef:
+      key: neolink-camera/CAMERA_REOLINK_E1_USERNAME
+  - secretKey: password
+    remoteRef:
+      key: neolink-camera/CAMERA_REOLINK_E1_PASSWORD
