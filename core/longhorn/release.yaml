@@ -7,17 +7,6 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
-apiVersion: v1
-kind: Secret
-type: Opaque
-metadata:
-  name: longhorn-ui-oidc-credentials
-  namespace: longhorn-system
-stringData:
-  client-id: ${OIDC_LONGHORN_CLIENT_ID}
-  client-secret: ${OIDC_LONGHORN_CLIENT_SECRET}
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/helmrepository_v1.json
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
