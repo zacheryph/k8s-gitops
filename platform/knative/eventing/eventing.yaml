@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/namespace.json
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: knative-eventing
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.knative.dev/knativeeventing_v1beta1.json
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeEventing
+metadata:
+  name: knative-eventing
+  namespace: knative-eventing
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  version: "1.24.0"
+  source:
+    ceph:
+      enabled: true
+    github:
+      enabled: true
+    gitlab:
+      enabled: true
+    # The full Kafka bundle below includes the source, controller, channel,
+    # broker and sink. Avoid installing the source a second time.
+    kafka:
+      enabled: false
+    rabbitmq:
+      enabled: true
+    redis:
+      enabled: true
+  additionalManifests:
+  - URL: https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka.yaml
+  - URL: https://github.com/knative-extensions/eventing-kafka-broker/releases/download/knative-v1.24.0/eventing-kafka-post-install.yaml
+  defaultBrokerClass: Kafka
+  config:
+    observability:
+      metrics-protocol: prometheus
+    kafka-broker-config:
+      bootstrap.servers: kafka-development-kafka-bootstrap.database.svc.cluster.local:9092
+      default.topic.partitions: "3"
+      default.topic.replication.factor: "3"
+    kafka-channel-config:
+      bootstrap.servers: kafka-development-kafka-bootstrap.database.svc.cluster.local:9092
+    config-br-defaults:
+      default-br-config: |
+        clusterDefault:
+          brokerClass: Kafka
+          apiVersion: v1
+          kind: ConfigMap
+          name: kafka-broker-config
+          namespace: knative-eventing
+          delivery:
+            retry: 10
+            backoffPolicy: exponential
+            backoffDelay: PT0.2S
+    default-ch-webhook:
+      default-ch-config: |
+        clusterDefault:
+          apiVersion: messaging.knative.dev/v1beta1
+          kind: KafkaChannel
+          spec:
+            numPartitions: 3
+            replicationFactor: 3

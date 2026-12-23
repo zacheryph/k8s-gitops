@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: knative-observability
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/knative/observability
+  dependsOn:
+  - name: knative-serving
+  - name: knative-eventing
+  - name: knative-functions
+  - name: prometheus-stack
+  wait: true
+  timeout: 5m
