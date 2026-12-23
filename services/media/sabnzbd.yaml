@@ -63,7 +63,7 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/sabnzbd
-              tag: 5.2.0@sha256:a106407913a5dd3a9660ff11ea5b3c621db1ad9f5b2508ffe8a780c49d61c0bf
+              tag: 5.2.0@sha256:ad31f86a7bcbdb6503ccef8e1df94b02271106de9d857de4ce9f303f3a46b810
             env:
               SABNZBD__PORT: &port 8080
               SABNZBD__HOST_WHITELIST_ENTRIES: >-
