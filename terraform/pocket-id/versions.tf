@@ -1,10 +1,17 @@
 terraform {
-  # `import` blocks with for_each need OpenTofu >= 1.7.
-  required_version = ">= 1.7"
+  # Ephemeral resources and write-only attributes need OpenTofu >= 1.11
+  # (the tf-runner image bundles it; the plan log prints the version).
+  required_version = ">= 1.11"
   required_providers {
     pocketid = {
       source = "pocket-id/pocketid"
-      # Pin once the first plan has run and the provider version is known.
     }
+    onepassword = {
+      source = "1Password/onepassword"
+    }
+    random = {
+      source = "hashicorp/random"
+    }
+    # Pin all three after the first init, once the versions in use are known.
   }
 }
