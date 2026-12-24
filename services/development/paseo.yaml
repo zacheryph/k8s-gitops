@@ -82,6 +82,8 @@ spec:
 
   values:
     defaultPodOptions:
+      # Stable name shown to Paseo clients (os.hostname) instead of the pod name.
+      hostname: homelab
       # Mount the API token for the cluster-reader role in agent-cluster-reader.yaml.
       automountServiceAccountToken: true
       securityContext:
