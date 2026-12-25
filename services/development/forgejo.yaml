@@ -64,6 +64,21 @@ spec:
     replicaCount: 1
     strategy:
       type: Recreate
+    deployment:
+      env:
+        # Authorized Integrations validate JWTs against the cluster's
+        # service-account issuer (https://kubernetes.default.svc): trust the
+        # cluster CA on top of the image's public roots.
+        - name: SSL_CERT_DIR
+          value: /var/run/kube-ca
+    extraVolumes:
+      - name: kube-ca
+        configMap:
+          name: kube-root-ca.crt
+    extraContainerVolumeMounts:
+      - name: kube-ca
+        mountPath: /var/run/kube-ca
+        readOnly: true
     resources:
       requests:
         cpu: 50m
