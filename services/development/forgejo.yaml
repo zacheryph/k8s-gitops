@@ -134,6 +134,10 @@ spec:
           SMTP_PORT: ${SMTP_PORT}
         migrations:
           ALLOWED_DOMAINS: "github.com,*.github.com,gitlab.com,*.gitlab.com"
+        authorized_integration:
+          # Authorized Integration issuer discovery must reach the cluster's
+          # Kubernetes API; listing it also permits its private IP.
+          ALLOWED_DOMAINS: "kubernetes.default.svc"
         repository:
           DEFAULT_PRIVATE: private
         storage:
