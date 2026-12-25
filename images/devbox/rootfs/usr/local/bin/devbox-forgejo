@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Forgejo Authorized Integration client.
+#
+#   devbox-forgejo refresh         configure from FORGEJO_URL and FORGEJO_TOKEN_FILE
+#   devbox-forgejo token           print the projected JWT (for scripting; do not log)
+#   devbox-forgejo api PATH [curl options...]  call the Forgejo API with bearer auth
+#   devbox-forgejo check           show token claims and the Forgejo user
+#
+# Forgejo validates the projected Kubernetes service-account JWT against an
+# Authorized Integration whose audience is requested by the pod. The token file
+# is read on each call so kubelet rotation works.
+set -euo pipefail
+
+CONF="$HOME/.config/git/forgejo.gitconfig"
+config_value() { git config -f "$CONF" --get "forgejo.$1" 2>/dev/null || true; }
+
+base_url() {
+  local url=${FORGEJO_URL-$(config_value url)}
+  url=${url%/}
+  [ -n "$url" ] || { echo 'forgejo: set FORGEJO_URL or run devbox-forgejo refresh' >&2; return 1; }
+  printf '%s\n' "$url"
+}
+
+token_file() {
+  local f=${FORGEJO_TOKEN_FILE-$(config_value tokenfile)}
+  printf '%s\n' "${f:-/var/run/secrets/forgejo/token}"
+}
+
+read_token() {
+  local f tok
+  f=$(token_file)
+  [ -s "$f" ] || { echo "forgejo: no service-account token at $f" >&2; return 1; }
+  IFS= read -r tok <"$f" || true
+  [[ $tok =~ ^[A-Za-z0-9._~+/-]+=*$ ]] || { echo "forgejo: invalid token in $f" >&2; return 1; }
+  printf '%s\n' "$tok"
+}
+
+cmd_refresh() {
+  local url=${FORGEJO_URL:-} f=${FORGEJO_TOKEN_FILE:-/var/run/secrets/forgejo/token}
+  if [ -z "$url" ] || [ ! -s "$f" ]; then
+    rm -f "$CONF"
+    return 0
+  fi
+  url=${url%/}
+  case $url in
+    http://* | https://*) ;;
+    *) echo 'forgejo: FORGEJO_URL must be an http(s) URL' >&2; return 1 ;;
+  esac
+  local tmp
+  mkdir -p "$(dirname "$CONF")"
+  tmp=$(mktemp "${CONF}.XXXXXX")
+  git config -f "$tmp" forgejo.url "$url"
+  git config -f "$tmp" forgejo.tokenfile "$f"
+  mv "$tmp" "$CONF"
+}
+
+cmd_api() {
+  local path=${1:?usage: devbox-forgejo api PATH [curl options...]} url token
+  shift
+  url=$(base_url)
+  token=$(read_token)
+  path=${path#/}
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -sS --fail-with-body -H @- "$url/$path" "$@"
+}
+
+cmd_check() {
+  local url token payload f
+  url=$(base_url)
+  f=$(token_file)
+  if [ ! -s "$f" ]; then
+    echo "No service-account token at $f: is the forgejo volume mounted?" >&2
+    return 1
+  fi
+  token=$(read_token)
+  echo "Forgejo: $url"
+  payload=$(cut -d. -f2 <<<"$token" | tr '_-' '/+')
+  while [ $((${#payload} % 4)) -ne 0 ]; do payload+="="; done
+  echo "Service-account token ($f):"
+  base64 -d <<<"$payload" |
+    jq '{iss, sub, aud, expires: (.exp | todate), pod: .["kubernetes.io"].pod.name}'
+  echo "Forgejo user:"
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -fsS -H @- "$url/api/v1/user" |
+    jq -r '"  \(.login) (\(.email // "no email"))"'
+}
+
+case "${1:-}" in
+  refresh) cmd_refresh ;;
+  token) read_token ;;
+  api) shift; cmd_api "$@" ;;
+  check) cmd_check ;;
+  *)
+    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

@@ -107,6 +107,28 @@ can override the latter include. Re-run `devbox-octo-sts refresh` after changing
 configuration. Any process in the workload can use its JWT and cached tokens;
 use separate pods and policies when different access boundaries are needed.
 
+## Forgejo authentication
+
+Workloads with a Forgejo Authorized Integration can use short-lived Kubernetes
+service-account JWTs instead of a long-lived access token. Set `FORGEJO_URL`
+and mount a projected service-account token with the integration's audience at
+`FORGEJO_TOKEN_FILE`. The entrypoint runs `devbox-forgejo refresh`, and the
+`git` wrapper (real binary `/usr/bin/git`) adds a per-invocation
+`Authorization: Bearer` header for that URL only. The token file is read on
+each call so kubelet rotation works; other git remotes are unaffected.
+
+- `FORGEJO_URL`: Forgejo base URL, e.g. `https://git.example.com`.
+- `FORGEJO_TOKEN_FILE`: projected JWT path, default
+  `/var/run/secrets/forgejo/token`. This is a service-account JWT, not a
+  Forgejo access token.
+
+`devbox-forgejo check` prints the JWT claims and the Forgejo user without
+printing the token. `devbox-forgejo api PATH [curl options]` calls the Forgejo
+API with the bearer header. `devbox-forgejo token` prints the token for
+scripting; do not put its output in logs. The generated
+`~/.config/git/forgejo.gitconfig` stores the non-secret URL and token path for
+login shells with a cleared ENV.
+
 ## Local build
 
 ```sh
