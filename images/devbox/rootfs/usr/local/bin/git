@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# git wrapper; the real binary is /usr/bin/git.
+#
+# When devbox-forgejo has configured a Forgejo URL and the projected
+# service-account token exists, add an Authorization: Bearer header for that
+# URL only. The token is read on each invocation so kubelet rotation works;
+# other remotes are unaffected.
+set -u
+
+REAL=/usr/bin/git
+CONF="$HOME/.config/git/forgejo.gitconfig"
+url=$("$REAL" config -f "$CONF" --get forgejo.url 2>/dev/null || true)
+tokenfile=$("$REAL" config -f "$CONF" --get forgejo.tokenfile 2>/dev/null || true)
+token=
+if [ -n "$url" ] && [ -n "$tokenfile" ] && [ -s "$tokenfile" ]; then
+  IFS= read -r token <"$tokenfile" || true
+  [[ $token =~ ^[A-Za-z0-9._~+/-]+=*$ ]] || token=
+fi
+if [ -n "$token" ]; then
+  url=${url%/}/
+  n=${GIT_CONFIG_COUNT:-0}
+  export "GIT_CONFIG_KEY_$n=http.${url}.extraHeader"
+  export "GIT_CONFIG_VALUE_$n=Authorization: Bearer $token"
+  export GIT_CONFIG_COUNT=$((n + 1))
+fi
+exec "$REAL" "$@"

@@ -61,6 +61,9 @@ fi
 if ! devbox-octo-sts refresh; then
   log "warning: Octo STS git setup failed; run devbox-octo-sts refresh for details"
 fi
+if ! devbox-forgejo refresh; then
+  log "warning: Forgejo git setup failed; run devbox-forgejo refresh for details"
+fi
 
 if [ -f "$CONF/startup.sh" ]; then
   log "running $CONF/startup.sh"

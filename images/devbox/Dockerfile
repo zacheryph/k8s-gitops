@@ -126,7 +126,8 @@ RUN userdel -r ubuntu 2>/dev/null || true \
 COPY rootfs/ /
 RUN chmod 0440 /etc/sudoers.d/dev \
  && chmod 0755 /usr/local/bin/devbox-entrypoint /usr/local/bin/devbox-apt \
-      /usr/local/bin/devbox-octo-sts /usr/local/bin/gh \
+      /usr/local/bin/devbox-forgejo /usr/local/bin/devbox-octo-sts \
+      /usr/local/bin/gh /usr/local/bin/git \
  && cp -a /etc/skel/.config /home/dev/ && chown -R dev:dev /home/dev
 
 # Runtime installs go to $HOME, ahead of the image's copies on PATH.
