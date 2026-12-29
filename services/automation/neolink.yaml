@@ -49,7 +49,7 @@ kind: ExternalSecret
 metadata:
   name: neolink-config
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

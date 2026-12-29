@@ -18,7 +18,7 @@ metadata:
   name: longhorn-b2-credentials
   namespace: longhorn-system
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

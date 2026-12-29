@@ -34,7 +34,7 @@ metadata:
   name: longhorn-ui-oidc-credentials
   namespace: longhorn-system
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

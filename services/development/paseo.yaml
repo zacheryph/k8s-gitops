@@ -10,7 +10,7 @@ metadata:
   name: paseo-credentials
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
@@ -31,7 +31,7 @@ metadata:
   name: paseo-home-assistant
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
@@ -54,7 +54,7 @@ metadata:
   name: paseo-oidc-credentials
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

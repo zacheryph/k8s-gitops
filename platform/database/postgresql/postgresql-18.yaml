@@ -42,7 +42,7 @@ kind: ExternalSecret
 metadata:
   name: cnpg-b2-credentials
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
