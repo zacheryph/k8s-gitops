@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Check the GitOps packages with the Home Assistant version the cluster runs.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+version=$(sed -nE 's/^ *tag: ([0-9]{4}\.[0-9]+\.[0-9]+)@.*/\1/p' "$root/services/automation/home-assistant.yaml" | head -n1)
+[[ -n $version ]] || { echo "no Home Assistant version found" >&2; exit 1; }
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+mkdir "$dir/gitops"
+cp "$root"/services/automation/home-assistant/*.yaml "$dir/gitops/"
+printf 'homeassistant:\n  packages: !include_dir_named gitops\n' > "$dir/configuration.yaml"
+
+log=$dir/check.log
+status=0
+uvx --python 3.14 --from "homeassistant==$version" hass --script check_config -c "$dir" 2>&1 | tee "$log" || status=$?
+# check_config exits 0 for invalid automations and scripts; it only logs them.
+if grep -qE 'ERROR:|Invalid config|Failed config' "$log"; then status=1; fi
+exit "$status"
