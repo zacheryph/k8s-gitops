@@ -9,5 +9,14 @@ resources:
   - home-assistant.yaml
   - neolink.yaml
   - zwave-js.yaml
+configMapGenerator:
+  # Home Assistant packages: see home-assistant/README.md.
+  - name: home-assistant-gitops
+    files:
+      - home-assistant/nfc_examples.yaml
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
 components:
 - ../../components/helmrelease-defaults

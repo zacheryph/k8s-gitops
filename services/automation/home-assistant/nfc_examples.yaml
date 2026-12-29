@@ -1,0 +1,42 @@
+# Home Assistant package: examples started by an NFC tag, an iOS Shortcut or a dashboard.
+# The actions live in scripts so every way of starting them does the same thing.
+---
+input_datetime:
+  nfc_pet_last_fed:
+    name: NFC pet last fed
+    has_date: true
+    has_time: true
+
+script:
+  nfc_bedtime:
+    alias: NFC bedtime
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id: all
+
+  nfc_pet_fed:
+    alias: NFC pet fed
+    sequence:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.nfc_pet_last_fed
+        data:
+          timestamp: "{{ now().timestamp() }}"
+
+automation:
+  - id: gitops_nfc_bedtime
+    alias: "NFC tag: bedtime"
+    triggers:
+      - trigger: tag
+        tag_id: bedtime
+    actions:
+      - action: script.nfc_bedtime
+
+  - id: gitops_nfc_pet_fed
+    alias: "NFC tag: pet fed"
+    triggers:
+      - trigger: tag
+        tag_id: pet-fed
+    actions:
+      - action: script.nfc_pet_fed
