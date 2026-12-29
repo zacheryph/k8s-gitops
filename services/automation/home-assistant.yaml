@@ -106,7 +106,7 @@ kind: ExternalSecret
 metadata:
   name: home-assistant-database
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

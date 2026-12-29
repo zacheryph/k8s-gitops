@@ -159,7 +159,7 @@ metadata:
   name: forgejo-smtp
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
@@ -182,7 +182,7 @@ metadata:
   name: forgejo-admin
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
@@ -206,7 +206,7 @@ metadata:
   name: forgejo-database
   namespace: development
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

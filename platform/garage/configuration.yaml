@@ -36,7 +36,7 @@ kind: ExternalSecret
 metadata:
   name: garage-secret
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

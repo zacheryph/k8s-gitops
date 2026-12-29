@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/clustersecretstore_v1.json
 ---
+# Keep ExternalSecrets at a 6h refresh: hourly exhausts the daily 1Password request quota.
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:

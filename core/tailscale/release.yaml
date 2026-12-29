@@ -15,7 +15,7 @@ metadata:
   name: tailscale-operator-values
   namespace: tailscale
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword

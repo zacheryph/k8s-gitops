@@ -84,7 +84,7 @@ metadata:
   name: vaultwarden-smtp
   namespace: vaultwarden
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
@@ -108,7 +108,7 @@ metadata:
   name: vaultwarden-credentials
   namespace: vaultwarden
 spec:
-  refreshInterval: 1h
+  refreshInterval: 6h
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
