@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/namespace.json
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: knative-serving
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.knative.dev/knativeserving_v1beta1.json
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeServing
+metadata:
+  name: knative-serving
+  namespace: knative-serving
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  # The patch release bundled in the pinned operator is 1.24.0.
+  version: "1.24.0"
+  ingress:
+    gateway-api:
+      enabled: true
+  config:
+    domain:
+      # TODO: confirm the default domain for functions and services.
+      knative.${CLUSTER_DOMAIN}: ""
+    network:
+      ingress-class: gateway-api.ingress.networking.knative.dev
+      external-domain-tls: Enabled
+    certmanager:
+      issuerRef: |
+        kind: ClusterIssuer
+        name: letsencrypt
+    gateway:
+      external-gateways: |
+        - class: knative-external
+          gateway: gateway/knative-external
+          service: gateway/knative-external
+          supported-features:
+          - HTTPRouteRequestTimeout
+      local-gateways: |
+        - class: knative-local
+          gateway: gateway/knative-local
+          service: gateway/knative-local
+          supported-features:
+          - HTTPRouteRequestTimeout
+    observability:
+      metrics-protocol: prometheus
+      request-metrics-protocol: prometheus
+    autoscaler:
+      enable-scale-to-zero: "true"

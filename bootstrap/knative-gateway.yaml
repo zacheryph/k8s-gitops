@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: knative-gateway
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/knative/gateway
+  dependsOn:
+  - name: gateway
+  timeout: 15m
+  healthChecks:
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    namespace: gateway
+    name: knative-external
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    namespace: gateway
+    name: knative-local
+  healthCheckExprs:
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    current: >-
+      has(status.conditions) &&
+      status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True' &&
+        has(c.observedGeneration) && c.observedGeneration == metadata.generation)

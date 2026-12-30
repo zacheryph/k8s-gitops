@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/podmonitor_v1.json
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: knative-control-plane
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+    - knative-serving
+    - knative-eventing
+  selector:
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: In
+      values:
+      - knative-serving
+      - knative-eventing
+    # The Kafka extension has dedicated upstream monitors.
+    - key: app
+      operator: NotIn
+      values:
+      - kafka-controller
+      - kafka-webhook-eventing
+  podMetricsEndpoints:
+  - port: metrics
+    path: /metrics
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/servicemonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: func-operator
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+    - func-operator-system
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: func-operator
+  endpoints:
+  - port: http
+    path: /metrics

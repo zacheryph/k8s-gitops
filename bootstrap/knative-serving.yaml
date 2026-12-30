@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: knative-serving
+  namespace: flux-system
+  labels:
+    gitops.routine.sh/layer-defaults: enabled
+spec:
+  path: ./platform/knative/serving
+  dependsOn:
+  - name: knative-operator
+  - name: knative-gateway
+  - name: cert-manager-issuers
+  - name: cluster-secrets
+  - name: dns
+  timeout: 15m
+  healthChecks:
+  - apiVersion: operator.knative.dev/v1beta1
+    kind: KnativeServing
+    namespace: knative-serving
+    name: knative-serving
+  healthCheckExprs:
+  - apiVersion: operator.knative.dev/v1beta1
+    kind: KnativeServing
+    current: >-
+      has(status.observedGeneration) && status.observedGeneration == metadata.generation &&
+      has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')

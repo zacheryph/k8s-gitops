@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- https://github.com/functions-dev/func-operator/releases/download/v0.4.1/func-operator.yaml
+patches:
+- target:
+    kind: Namespace
+  patch: |-
+    - op: add
+      path: /metadata/annotations/kustomize.toolkit.fluxcd.io~1prune
+      value: disabled
+- target:
+    kind: ConfigMap
+    name: func-operator-controller-config
+    namespace: func-operator-system
+  patch: |-
+    - op: replace
+      path: /data/autoUpdateMiddleware
+      value: "false"
