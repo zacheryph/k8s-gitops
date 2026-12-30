@@ -113,9 +113,11 @@ Workloads with a Forgejo Authorized Integration can use short-lived Kubernetes
 service-account JWTs instead of a long-lived access token. Set `FORGEJO_URL`
 and mount a projected service-account token with the integration's audience at
 `FORGEJO_TOKEN_FILE`. The entrypoint runs `devbox-forgejo refresh`, and the
-`git` wrapper (real binary `/usr/bin/git`) adds a per-invocation
-`Authorization: Bearer` header for that URL only. The token file is read on
-each call so kubelet rotation works; other git remotes are unaffected.
+`git` wrapper (real binary `/usr/bin/git`) sets `devbox-forgejo credential` as
+the only credential helper for that URL. Git and Git LFS then send the token as
+`Authorization: Bearer`. The token file is read on each request so kubelet
+rotation works, and no other helper is given the token; other git remotes are
+unaffected.
 
 - `FORGEJO_URL`: Forgejo base URL, e.g. `https://git.example.com`.
 - `FORGEJO_TOKEN_FILE`: projected JWT path, default

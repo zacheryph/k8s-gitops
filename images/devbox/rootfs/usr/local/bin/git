@@ -2,9 +2,11 @@
 # git wrapper; the real binary is /usr/bin/git.
 #
 # When devbox-forgejo has configured a Forgejo URL and the projected
-# service-account token exists, add an Authorization: Bearer header for that
-# URL only. The token is read on each invocation so kubelet rotation works;
-# other remotes are unaffected.
+# service-account token exists, use devbox-forgejo as the credential helper for
+# that URL only. It reads the token on each request so kubelet rotation works;
+# other remotes are unaffected. Do not use http.<url>.extraHeader instead:
+# git-lfs adds it to transfers that already carry the Authorization header from
+# Forgejo's batch reply, and Forgejo rejects two with a 401.
 set -u
 
 REAL=/usr/bin/git
@@ -17,10 +19,13 @@ if [ -n "$url" ] && [ -n "$tokenfile" ] && [ -s "$tokenfile" ]; then
   [[ $token =~ ^[A-Za-z0-9._~+/-]+=*$ ]] || token=
 fi
 if [ -n "$token" ]; then
-  url=${url%/}/
+  key=credential.${url%/}.helper
   n=${GIT_CONFIG_COUNT:-0}
-  export "GIT_CONFIG_KEY_$n=http.${url}.extraHeader"
-  export "GIT_CONFIG_VALUE_$n=Authorization: Bearer $token"
-  export GIT_CONFIG_COUNT=$((n + 1))
+  # The empty value drops helpers configured earlier (e.g. credential.helper
+  # store): they must neither answer first nor be handed the token to save.
+  export "GIT_CONFIG_KEY_$n=$key" "GIT_CONFIG_VALUE_$n="
+  export "GIT_CONFIG_KEY_$((n + 1))=$key"
+  export "GIT_CONFIG_VALUE_$((n + 1))=/usr/local/bin/devbox-forgejo credential"
+  export GIT_CONFIG_COUNT=$((n + 2))
 fi
 exec "$REAL" "$@"
