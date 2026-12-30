@@ -30,7 +30,7 @@ spec:
         strategy: Recreate
         type: deployment
         annotations:
-          secret.reloader.stakater.com/reload: pocket-id-credentials
+          secret.reloader.stakater.com/reload: pocket-id-credentials,pocket-id-api-key
         containers:
           app:
             image:
@@ -55,6 +55,12 @@ spec:
                   secretKeyRef:
                     name: pocket-id-credentials
                     key: ENCRYPTION_KEY
+              STATIC_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: pocket-id-api-key
+                    key: STATIC_API_KEY
+                    optional: true
               LOG_JSON: "true"
               METRICS_ENABLED: "true"
               OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
@@ -171,3 +177,24 @@ spec:
   - secretKey: SMTP_PASSWORD
     remoteRef:
       key: smtp/SMTP_PASSWORD
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+# 1Password: homelab-k8s/pocket-id, field STATIC_API_KEY. Provisions the admin API key the
+# pocket-id-clients Terraform object uses (docs/pocket-id-clients.md). A separate ExternalSecret so a
+# missing field cannot affect pocket-id-credentials.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pocket-id-api-key
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: pocket-id-api-key
+    creationPolicy: Owner
+  data:
+  - secretKey: STATIC_API_KEY
+    remoteRef:
+      key: pocket-id/STATIC_API_KEY

@@ -41,6 +41,7 @@ resources:
 - postgresql.yaml
 - kafka.yaml
 - security.yaml
+- pocket-id-clients.yaml
 - services-automation.yaml
 - services-development.yaml
 - services-general.yaml
