@@ -126,6 +126,7 @@ spec:
         server:
           DOMAIN: git.${CLUSTER_DOMAIN}
           ROOT_URL: https://git.${CLUSTER_DOMAIN}
+          LFS_START_SERVER: true
         mailer:
           ENABLED: true
           FROM: "Forgejo <forgejo@${CLUSTER_DOMAIN}>"
