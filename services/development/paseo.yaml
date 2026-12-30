@@ -23,30 +23,6 @@ spec:
       key: paseo/PASEO_PASSWORD
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
-# 1Password: homelab-k8s/paseo. Separate from paseo-credentials so that a
-# missing field cannot affect the daemon password.
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: paseo-home-assistant
-  namespace: development
-spec:
-  refreshInterval: 6h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: onepassword
-  target:
-    name: paseo-home-assistant
-    creationPolicy: Owner
-  data:
-  - secretKey: HOME_ASSISTANT_USERNAME
-    remoteRef:
-      key: paseo/HOME_ASSISTANT_USERNAME
-  - secretKey: HOME_ASSISTANT_PASSWORD
-    remoteRef:
-      key: paseo/HOME_ASSISTANT_PASSWORD
----
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
 # 1Password: homelab-k8s/oidc-paseo.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -159,12 +135,6 @@ spec:
                   secretKeyRef:
                     name: paseo-credentials
                     key: password
-              HOME_ASSISTANT_URL: http://home-assistant.automation.svc.cluster.local:8123
-            # Optional so a missing secret cannot keep paseo from starting.
-            envFrom:
-              - secretRef:
-                  name: paseo-home-assistant
-                  optional: true
             probes:
               startup:
                 enabled: true
