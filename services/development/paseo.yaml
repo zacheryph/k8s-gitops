@@ -130,7 +130,7 @@ spec:
             image:
               repository: ghcr.io/zacheryph/devbox
               # Bumped by the devbox workflow's PR after each image build.
-              tag: sha-b7e2af8a17eac9a3261bf8128af1c4683801b248@sha256:36355344f17270c2d3a759b40d07092f64cc359eb2c646b60ce14a600fae7422
+              tag: sha-6a9e01e91e95b3f4c7a93aca9c9df5444eccfff7@sha256:4c29f6cfc1806e86053f3e4cbe8804bbc3c79bb109612d51a08a58da779c224c
             # Override CMD only: keep tini and the devbox setup/privilege drop.
             # Pin the daemon to the image's Node for its native modules.
             args:
