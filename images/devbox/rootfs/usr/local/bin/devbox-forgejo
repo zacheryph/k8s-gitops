@@ -5,6 +5,7 @@
 #   devbox-forgejo token           print the projected JWT (for scripting; do not log)
 #   devbox-forgejo api PATH [curl options...]  call the Forgejo API with bearer auth
 #   devbox-forgejo check           show token claims and the Forgejo user
+#   devbox-forgejo credential get  git credential helper (the git wrapper uses this)
 #
 # Forgejo validates the projected Kubernetes service-account JWT against an
 # Authorized Integration whose audience is requested by the pod. The token file
@@ -85,13 +86,38 @@ cmd_check() {
     jq -r '"  \(.login) (\(.email // "no email"))"'
 }
 
+# Git credential helper. The wrapper limits it to the configured URL, so take
+# the token file from the same config, not from the environment.
+cmd_credential() {
+  local request token count=0
+  request=$(cat)
+  # Nothing to store or erase: the kubelet owns the token.
+  [ "${1:-}" = get ] || return 0
+  unset FORGEJO_TOKEN_FILE
+  # quit=true stops git here instead of letting it prompt for a password.
+  token=$(read_token) || { printf 'quit=true\n'; return 0; }
+  # After a 401, git-lfs asks again for as long as it gets an answer. It sends
+  # our state back, so count the requests there and stop at 20. It also asks
+  # again after e.g. a 404, so one repeat does not mean the token was refused.
+  [[ $request =~ state\[\]=devbox-forgejo:([0-9]{1,3})($|$'\n') ]] && count=${BASH_REMATCH[1]}
+  if [ "$count" -ge 20 ]; then
+    echo 'forgejo: giving up, the server keeps refusing the token' >&2
+    printf 'quit=true\n'
+    return 0
+  fi
+  # ephemeral tells other helpers not to save the credential.
+  printf '%s\n' 'capability[]=authtype' 'capability[]=state' authtype=Bearer \
+    ephemeral=1 "state[]=devbox-forgejo:$((count + 1))" "credential=$token"
+}
+
 case "${1:-}" in
   refresh) cmd_refresh ;;
   token) read_token ;;
   api) shift; cmd_api "$@" ;;
   check) cmd_check ;;
+  credential) shift; cmd_credential "$@" ;;
   *)
-    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
