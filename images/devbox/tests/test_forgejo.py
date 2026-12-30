@@ -195,6 +195,22 @@ class Forgejo(unittest.TestCase):
             result = self.run_cmd(self.client, "credential", "get", env=env)
             self.assertEqual(result.stdout, "quit=true\n")
 
+    def test_credential_helper_stops_after_repeated_requests(self):
+        self.run_cmd(self.client, "refresh")
+
+        def get(count):
+            return subprocess.run(
+                [self.client, "credential", "get"], text=True,
+                input=f"protocol=https\nstate[]=devbox-forgejo:{count}\n",
+                capture_output=True, env=self.env, check=True)
+
+        result = get(19)
+        self.assertIn("state[]=devbox-forgejo:20\n", result.stdout)
+        self.assertIn(f"credential={self.token}\n", result.stdout)
+        result = get(20)
+        self.assertEqual(result.stdout, "quit=true\n")
+        self.assertIn("the server keeps refusing the token", result.stderr)
+
 
 # The wrapper itself may be first on PATH in a devbox.
 HOST_GIT = "/usr/bin/git" if os.path.exists("/usr/bin/git") else shutil.which("git")
@@ -428,11 +444,11 @@ class GitAndLfs(unittest.TestCase):
     def test_lfs_stops_when_token_is_rejected(self):
         work = self.make_lfs_commit(b"data\0")
         self.server.token = "header.other.signature"
-        # Without the helper's request count, git-lfs retries forever.
+        # git-lfs 3.7.1 retries forever without the helper's request count;
+        # other versions may give up first. run_cmd fails the test on a hang.
         result = self.run_cmd("git", "lfs", "push", "origin", "main",
                               cwd=work, ok=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("the server keeps refusing the token", result.stderr)
         self.assertNotIn(self.TOKEN, result.stdout + result.stderr)
         self.assert_token_not_leaked()
 
