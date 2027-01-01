@@ -73,6 +73,9 @@ spec:
                 sabnzbd.media.svc.cluster,
                 sabnzbd.media.svc.cluster.local,
                 nzb.${CLUSTER_DOMAIN}
+              SABNZBD__VERIFY_XFF_HEADER: "1"
+              # Pod CIDR: the gateway's Envoy pod IPs change.
+              SABNZBD__XFF_TRUSTED_HOSTS: 10.244.0.0/16
             resources:
               requests:
                 cpu: 50m
