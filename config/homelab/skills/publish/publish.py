@@ -6,6 +6,7 @@
 #   "linkify-it-py==2.2.3",
 #   "markdown-it-py==4.4.0",
 #   "mdit-py-plugins==0.8.0",
+#   "pygments==2.21.1",
 # ]
 # ///
 """Publish files to the homelab preview bucket, rendering Markdown and indexes."""
@@ -27,21 +28,46 @@ META = "_publish/"
 MARKER = '<meta name="generator" content="agent-publish">'
 PREVIOUS = "previous-index.html"
 HTML_TYPE = "text/html; charset=utf-8"
+# Project slugs never start with "_", so this cannot collide with a publication.
+STYLESHEET = "_assets/style.css"
 
 STYLE = """
-:root { color-scheme: light dark; --line: #d0d7de; --soft: #f6f8fa; --dim: #656d76; --link: #0969da; }
-@media (prefers-color-scheme: dark) {
-  :root { --line: #30363d; --soft: #161b22; --dim: #8b949e; --link: #4493f8; }
-}
-body { font: 16px/1.6 system-ui, sans-serif; max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+:root { color-scheme: light dark; --bg: light-dark(#fff,#0f1117); --fg: light-dark(#1f2430,#dce1ea);
+  --dim: light-dark(#667085,#8b93a7); --line: light-dark(#e4e7ec,#262b37); --soft: light-dark(#f7f8fa,#171a23);
+  --link: light-dark(#4f46e5,#a5b4fc); }
+* { box-sizing: border-box; }
+body { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; color: var(--fg); background: var(--bg);
+  font: 16px/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: break-word; }
 a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
-nav { color: var(--dim); font-size: .85rem; display: flex; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
-pre, code { font-family: ui-monospace, monospace; font-size: .875em; background: var(--soft); border-radius: 4px; }
-code { padding: .1em .3em; } pre { padding: .8rem; overflow-x: auto; } pre code { padding: 0; font-size: 1em; }
-table { border-collapse: collapse; display: block; overflow-x: auto; }
-th, td { border: 1px solid var(--line); padding: .3rem .7rem; text-align: left; vertical-align: top; }
-blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--dim); }
-img { max-width: 100%; } .dim { color: var(--dim); } li.task-list-item { list-style: none; }
+nav { display: flex; gap: .5rem; margin-bottom: 2.5rem; font-size: .8rem; }
+nav a { padding: .2rem .8rem; border: 1px solid var(--line); border-radius: 99px; color: var(--dim); }
+nav a:hover { color: var(--link); border-color: var(--link); text-decoration: none; }
+h1 { font-size: 2.1rem; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 1.25rem; }
+h2 { font-size: 1.35rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+code { font: .86em ui-monospace, "SF Mono", Menlo, monospace; background: var(--soft);
+  border: 1px solid var(--line); border-radius: 5px; padding: .1em .35em; }
+pre { overflow-x: auto; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+pre code { padding: 0; background: none; border: 0; }
+table { display: block; width: fit-content; max-width: 100%; overflow-x: auto;
+  border: 1px solid var(--line); border-radius: 10px; border-spacing: 0; }
+th, td { padding: .55rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { background: var(--soft); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+tr:last-child > * { border-bottom: 0; }
+blockquote { margin: 1.25rem 0; padding: .1rem 1rem; background: var(--soft);
+  border-left: 3px solid var(--link); border-radius: 0 8px 8px 0; }
+img { max-width: 100%; } .dim { color: var(--dim); }
+li.task-list-item { list-style: none; } li.task-list-item input { margin: 0 .4rem 0 -1.4rem; }
+
+/* Pygments token classes */
+pre :is(.c, .c1, .cm, .ch, .cs, .cp, .cpf) { color: var(--dim); font-style: italic; }
+pre :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .ow) { color: light-dark(#a626a4,#d2a8ff); }
+pre :is(.s, .s1, .s2, .sa, .sb, .sc, .dl, .sd, .se, .sh, .si, .sx, .sr, .ss) { color: light-dark(#0a7d42,#7ee787); }
+pre :is(.m, .mb, .mf, .mh, .mi, .mo, .il) { color: light-dark(#9a5b00,#ffa657); }
+pre :is(.nt, .na) { color: light-dark(#0b5cad,#79c0ff); }
+pre :is(.nf, .nc, .nb, .nd, .nv) { color: light-dark(#8250df,#e2c08d); }
+pre .gd { color: light-dark(#b42318,#ff7b72); }
+pre .gi { color: light-dark(#0a7d42,#7ee787); }
+pre :is(.gh, .gu, .gp) { color: var(--dim); font-weight: 600; }
 """
 
 TEXT_SUFFIXES = {
@@ -160,20 +186,38 @@ def collect(paths):
     return files, skipped
 
 
-def page(title, body, nav=()):
+def page(title, body, nav=(), depth=0):
+    """A full page; depth is the number of directories between it and the site root."""
     links = "".join(f'<a href="{html.escape(href)}">{html.escape(label)}</a>' for label, href in nav)
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         f'{MARKER}<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>\n"
+        f'<title>{html.escape(title)}</title><link rel="stylesheet" href="{"../" * depth}{STYLESHEET}"></head>\n'
         f"<body>{f'<nav>{links}</nav>' if links else ''}\n{body}\n</body></html>\n"
     ).encode()
 
 
-def navigation(key):
-    """Links from a page inside a publication (project/publication/...) up to the indexes."""
-    depth = key.count("/")
-    return [("All", "../" * (depth + 2)), ("Project", "../" * (depth + 1))]
+def publication_page(name, title, body, extra_nav=()):
+    """A page at `name` inside a publication, which sits two levels below the root."""
+    depth = name.count("/")
+    nav = [("All", "../" * (depth + 2)), ("Project", "../" * (depth + 1)), *extra_nav]
+    return page(title, body, nav, depth + 2)
+
+
+def highlight(code, language, _attrs):
+    """Token spans for a fenced block; "" leaves markdown-it to escape it unchanged."""
+    from pygments import highlight as render
+    from pygments.formatters import HtmlFormatter
+    from pygments.lexers import get_lexer_by_name
+    from pygments.util import ClassNotFound
+
+    if not language:
+        return ""
+    try:
+        lexer = get_lexer_by_name(language, stripnl=False)
+    except ClassNotFound:
+        return ""
+    return render(code, lexer, HtmlFormatter(nowrap=True))
 
 
 def markdown():
@@ -183,7 +227,7 @@ def markdown():
     from mdit_py_plugins.front_matter import front_matter_plugin
     from mdit_py_plugins.tasklists import tasklists_plugin
 
-    parser = MarkdownIt("gfm-like", {"html": False})
+    parser = MarkdownIt("gfm-like", {"html": False, "highlight": highlight})
     # Otherwise "README.md" in prose becomes a link to a .md domain.
     parser.linkify.set({"fuzzy_link": False})
     return (
@@ -229,11 +273,7 @@ def listing(directory, names):
         for entry in sorted(entries, key=lambda e: (not e.endswith("/"), e.lower()))
     )
     heading = directory or "Files"
-    return page(
-        heading,
-        f"<h1>{html.escape(heading)}</h1><ul>{items}</ul>",
-        navigation(prefix + "index.html"),
-    )
+    return publication_page(prefix + "index.html", heading, f"<h1>{html.escape(heading)}</h1><ul>{items}</ul>")
 
 
 def build(files, title=None):
@@ -265,8 +305,8 @@ def build(files, title=None):
         relink(tokens, name, outputs)
         heading = headings[target] = first_heading(text) or posixpath.basename(name)
         body = parser.renderer.render(tokens, parser.options, env)
-        nav = navigation(target) + [("Source", quote(posixpath.basename(name)))]
-        result[target] = (page(heading, body, nav), HTML_TYPE)
+        source = [("Source", quote(posixpath.basename(name)))]
+        result[target] = (publication_page(target, heading, body, source), HTML_TYPE)
 
     if "index.html" not in result and len(files) == 1:
         only = next(iter(files))
@@ -330,10 +370,11 @@ def write_index(bucket, key, title, entries, prefix_of, nav):
     body += f"<table><tr>{columns}</tr>{rows}</table>" if entries else '<p class="dim">Nothing published.</p>'
     if bucket.get(backup) is not None:
         body += f'<p><a href="{PREVIOUS}">Previous front page</a></p>'
-    bucket.put(key, page(title, body, nav), HTML_TYPE)
+    bucket.put(key, page(title, body, nav, key.count("/")), HTML_TYPE)
 
 
 def reindex(bucket, removed_project=None):
+    bucket.put(STYLESHEET, STYLE.encode(), "text/css; charset=utf-8")
     entries = publications(bucket)
     projects = {meta["project"] for meta in entries} | ({removed_project} - {None})
     for project in sorted(projects):
@@ -410,7 +451,7 @@ def main(argv=None):
     push_args.add_argument("--update", metavar="ID", help="replace an existing publication")
     commands.add_parser("list", help="list publications")
     commands.add_parser("rm", help="delete a publication").add_argument("id")
-    commands.add_parser("index", help="rebuild the index pages")
+    commands.add_parser("index", help="rebuild the index pages and stylesheet")
     args = parser.parse_args(argv)
 
     base = setting("base-url").rstrip("/")
