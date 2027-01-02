@@ -9,6 +9,7 @@ resources:
   - configuration.yaml
   - namespace.yaml
   - public-httproutes.yaml
+  - publish-key-reader.yaml
   - release.yaml
   - s3-keys.yaml
   - webui.yaml

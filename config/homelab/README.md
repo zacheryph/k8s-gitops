@@ -16,3 +16,7 @@ The installer requires `kubectl` and the pod's mounted service-account token, na
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` |
 
 These links point to [AGENTS.md](AGENTS.md) and the directories under [skills/](skills/). The installer leaves conflicting instruction and skill paths in place. Rerun it to link newly added skills.
+
+## Publishing
+
+The [publish](skills/publish/SKILL.md) skill uploads to the `preview` Garage bucket, served as a website on the home network without login. The devbox reads its key and URLs from `/etc/publish/`, which [paseo.yaml](../../services/development/paseo.yaml) fills from the `hermes` Garage key. To replace it, add a key with `scripts/garage-creds add <name>`, grant it `preview` in [bootstrap-config.yaml](../../platform/garage/bootstrap-config.yaml), and change the two `S3_HERMES_*` properties in `paseo.yaml`.
