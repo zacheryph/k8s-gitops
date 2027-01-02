@@ -45,6 +45,80 @@ spec:
     remoteRef:
       key: oidc-paseo/OIDC_PASEO_CLIENT_SECRET
 ---
+# The publish skill's S3 key, copied from the garage namespace. The token can
+# read only the Secret named in platform/garage/publish-key-reader.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/serviceaccount.json
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: publish-key-reader
+  namespace: development
+automountServiceAccountToken: false
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/secret.json
+apiVersion: v1
+kind: Secret
+metadata:
+  name: publish-key-reader-token
+  namespace: development
+  annotations:
+    kubernetes.io/service-account.name: publish-key-reader
+type: kubernetes.io/service-account-token
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/secretstore_v1.json
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: publish-keys
+  namespace: development
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: garage
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        token:
+          bearerToken:
+            name: publish-key-reader-token
+            key: token
+---
+# To use another key, change the two properties below.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: paseo-publish
+  namespace: development
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: publish-keys
+  target:
+    name: paseo-publish
+    creationPolicy: Owner
+    template:
+      data:
+        access-key-id: "{{ .accessKey }}"
+        secret-access-key: "{{ .secretKey }}"
+        endpoint: http://garage.garage.svc.cluster.local:3900
+        region: us-central-1
+        bucket: preview
+        base-url: https://preview.${WEB_DOMAIN}
+  data:
+  - secretKey: accessKey
+    remoteRef:
+      key: garage-s3-keys
+      property: S3_HERMES_ACCESS_KEY
+  - secretKey: secretKey
+    remoteRef:
+      key: garage-s3-keys
+      property: S3_HERMES_SECRET_KEY
+---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/persistentvolumeclaim.json
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -231,6 +305,18 @@ spec:
                   path: token
         globalMounts:
           - path: /var/run/secrets/forgejo
+            readOnly: true
+      # S3 key and settings for the publish skill. Optional, so Paseo still
+      # starts when the key has not been copied.
+      publish:
+        type: custom
+        volumeSpec:
+          secret:
+            secretName: paseo-publish
+            defaultMode: 288 # 0440: root and fsGroup 1000 (dev)
+            optional: true
+        globalMounts:
+          - path: /etc/publish
             readOnly: true
       # Headless browsers (Playwright) need more than the default 64Mi.
       shm:
