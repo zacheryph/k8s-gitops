@@ -95,7 +95,21 @@ class Publish(unittest.TestCase):
         publication, _, _ = self.push(self.site("a.txt"), title="Files")
         self.bucket.objects["other"] = b"x"
         publish.remove(self.bucket, publication)
-        self.assertEqual(sorted(self.bucket.objects), ["home-lab/index.html", "index.html", "other"])
+        self.assertEqual(
+            sorted(self.bucket.objects),
+            ["_assets/style.css", "home-lab/index.html", "index.html", "other"],
+        )
+
+    def test_pages_link_the_shared_stylesheet(self):
+        publication, _, _ = self.push(self.site("a.txt", "sub/b.txt"), title="Files")
+        self.assertIn("_assets/style.css", self.bucket.objects)
+        for key, up in {
+            "index.html": "",
+            "home-lab/index.html": "../",
+            f"{publication}/index.html": "../../",
+            f"{publication}/sub/index.html": "../../../",
+        }.items():
+            self.assertIn(f'href="{up}_assets/style.css"'.encode(), self.bucket.objects[key])
 
 
 if __name__ == "__main__":
